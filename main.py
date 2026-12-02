@@ -1,9 +1,28 @@
 """Start Mochi: python main.py"""
 from __future__ import annotations
 
+import os
 import random
 import signal
 import sys
+
+
+def _fix_qt_plugin_path():
+    """Anaconda (and some other tools) point Qt at their own plugins, which breaks PySide6.
+    Always use the plugins that ship inside PySide6 itself."""
+    for var in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH"):
+        os.environ.pop(var, None)
+    try:
+        import PySide6
+        plugins = os.path.join(os.path.dirname(PySide6.__file__), "Qt", "plugins")
+        if os.path.isdir(plugins):
+            os.environ["QT_PLUGIN_PATH"] = plugins
+            os.environ["QT_QPA_PLATFORM_PLUGIN_PATH"] = os.path.join(plugins, "platforms")
+    except ImportError:
+        sys.exit("PySide6 is missing. Run ./setup.sh first.")
+
+
+_fix_qt_plugin_path()
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
@@ -15,9 +34,27 @@ from mochi.engine import Scheduler, Watcher, notify
 from mochi.pet import Bridge, Pet
 
 
+_lock_file = None
+
+
+def _already_running() -> bool:
+    """Only one Mochi at a time. The lock frees itself automatically if Mochi crashes."""
+    global _lock_file
+    import fcntl
+    config.APP_DIR.mkdir(parents=True, exist_ok=True)
+    _lock_file = open(config.APP_DIR / "mochi.lock", "w")
+    try:
+        fcntl.flock(_lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return False
+    except OSError:
+        return True
+
+
 def main():
     if sys.platform != "darwin":
         sys.exit("Mochi currently runs on macOS only.")
+    if _already_running():
+        sys.exit("Mochi is already running 🍡 (look for it on your screen or in the menu bar).")
 
     cfg = config.load()
     db = DB(config.DB_PATH)

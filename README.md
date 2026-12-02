@@ -33,18 +33,20 @@ Mochi is a small dumpling that sits on your Mac's desktop. It watches what you w
 
 Requirements: a Mac with Apple Silicon (M1/M2/M3/M4) and 8 GB+ of RAM.
 
-```bash
-# 1. Get the local AI (free): download from https://ollama.com/download and open it
-# 2. Then in Terminal:
-git clone https://github.com/<you>/mochi.git
-cd mochi
-./setup.sh
-./run.sh
-```
+1. Install the free local AI: download **Ollama** from https://ollama.com/download, drag it into Applications and open it once.
+2. In Terminal:
+   ```bash
+   git clone https://github.com/cys278/Mochi-AI-Desk-Pet.git
+   cd Mochi-AI-Desk-Pet
+   ./setup.sh
+   ```
+3. Start Mochi like any app: press **⌘ + Space**, type **Mochi**, press Enter.
+
+`setup.sh` creates a **Mochi** app in `~/Applications` and keeps Mochi's libraries in `~/.mochi` (not in iCloud-synced folders, which break them). It works fine with Anaconda installed. Re-run `./setup.sh` any time to repair things.
 
 ### Permissions macOS will ask for
-Grant these to the app you run Mochi from (Terminal, iTerm or VS Code):
-1. **Screen Recording.** System Settings → Privacy & Security → Screen Recording. After allowing it, quit Terminal completely and restart Mochi.
+Grant these to **Mochi** (or to Terminal if you start it with `./run.sh`):
+1. **Screen Recording.** System Settings → Privacy & Security → Screen Recording. After allowing it, quit Mochi and open it again.
 2. **Accessibility.** Needed to read window titles. System Settings → Privacy & Security → Accessibility.
 3. **Automation** ("wants to control System Events / Chrome"). Click Allow. This is how Mochi reads the active window and tab.
 
@@ -85,7 +87,7 @@ Built with Python, PySide6, Apple Vision (via PyObjC), SQLite and Ollama.
 
 ## Run the tests
 ```bash
-source .venv/bin/activate && python tests/test_core.py
+~/.mochi/venv/bin/python tests/test_core.py
 ```
 
 ## License
