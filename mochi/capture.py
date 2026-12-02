@@ -1,0 +1,135 @@
+"""Seeing the screen on macOS: front app, window title, idle time, screenshot + OCR.
+
+Uses only things built into macOS (screencapture, osascript, ioreg, Apple Vision OCR).
+Screenshots are written to a private temp folder and deleted right after OCR.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageStat
+
+_TMP = Path(tempfile.mkdtemp(prefix="mochi-"))
+os.chmod(_TMP, 0o700)
+
+_FRONT_SCRIPT = """
+tell application "System Events"
+    set frontProc to first application process whose frontmost is true
+    set appName to name of frontProc
+    set winTitle to ""
+    try
+        set winTitle to name of front window of frontProc
+    end try
+end tell
+return appName & "||~||" & winTitle
+"""
+
+_CHROMIUM = {"Google Chrome", "Brave Browser", "Microsoft Edge", "Arc", "Chromium", "Vivaldi"}
+
+
+def _osa(script: str, timeout: float = 2.0) -> str:
+    try:
+        r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip()
+    except (subprocess.SubprocessError, OSError):
+        return ""
+
+
+def front_window() -> tuple[str, str, str, bool]:
+    """Return (app, window_title, url, is_private_window)."""
+    out = _osa(_FRONT_SCRIPT)
+    app, _, title = out.partition("||~||")
+    url, private = "", False
+    if app in _CHROMIUM:
+        mode = _osa(f'tell application "{app}" to return mode of front window')
+        private = mode == "incognito"
+        if not private:
+            url = _osa(f'tell application "{app}" to return URL of active tab of front window')
+    elif app == "Safari":
+        url = _osa('tell application "Safari" to return URL of front document')
+    return app, title, url, private
+
+
+def idle_seconds() -> float:
+    """Seconds since the last keyboard/mouse input."""
+    try:
+        out = subprocess.run(["ioreg", "-c", "IOHIDSystem"], capture_output=True, text=True, timeout=2).stdout
+    except (subprocess.SubprocessError, OSError):
+        return 0.0
+    for line in out.splitlines():
+        if "HIDIdleTime" in line:
+            try:
+                return int(line.split("=")[-1].strip()) / 1e9
+            except ValueError:
+                return 0.0
+    return 0.0
+
+
+def has_screen_permission() -> bool:
+    try:
+        import Quartz
+        if Quartz.CGPreflightScreenCaptureAccess():
+            return True
+        Quartz.CGRequestScreenCaptureAccess()  # shows the macOS permission prompt
+        return False
+    except Exception:
+        return True  # older pyobjc: just try
+
+
+class ScreenReader:
+    """Takes a screenshot, skips it if the screen barely changed, OCRs it, deletes it."""
+
+    def __init__(self, change_threshold: float = 2.5):
+        self.change_threshold = change_threshold
+        self._last_thumb = None
+        self._vision = _load_vision()
+
+    def read(self) -> str | None:
+        """Return new screen text, or None if the screen hasn't changed."""
+        path = _TMP / "shot.png"
+        try:
+            subprocess.run(["screencapture", "-x", "-m", "-t", "png", str(path)], timeout=5, check=True)
+            with Image.open(path) as img:
+                thumb = img.convert("L").resize((96, 60))
+            if self._last_thumb is not None:
+                diff = ImageStat.Stat(ImageChops.difference(thumb, self._last_thumb)).mean[0]
+                if diff < self.change_threshold:
+                    return None
+            self._last_thumb = thumb
+            return self._ocr(path)
+        except (subprocess.SubprocessError, OSError):
+            return None
+        finally:
+            if path.exists():
+                path.unlink()  # never keep screenshots
+
+    def _ocr(self, path: Path) -> str:
+        if not self._vision:
+            return ""
+        Vision, NSURL = self._vision
+        handler = Vision.VNImageRequestHandler.alloc().initWithURL_options_(NSURL.fileURLWithPath_(str(path)), None)
+        req = Vision.VNRecognizeTextRequest.alloc().init()
+        req.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelFast)
+        req.setUsesLanguageCorrection_(False)
+        ok, _err = handler.performRequests_error_([req], None)
+        if not ok:
+            return ""
+        lines = []
+        for obs in req.results() or []:
+            cands = obs.topCandidates_(1)
+            if cands:
+                lines.append(str(cands[0].string()))
+        return "\n".join(lines)
+
+
+def _load_vision():
+    try:
+        import Vision
+        from Foundation import NSURL
+        return Vision, NSURL
+    except Exception:
+        print("[mochi] Apple Vision OCR not available; using window titles only.")
+        return None

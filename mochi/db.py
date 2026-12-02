@@ -1,0 +1,136 @@
+"""Local SQLite storage. One file, on your Mac, readable only by your user."""
+from __future__ import annotations
+
+import os
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS samples (
+    id INTEGER PRIMARY KEY,
+    ts REAL NOT NULL,
+    dur REAL NOT NULL,
+    app TEXT, title TEXT, url TEXT,
+    ocr TEXT,               -- wiped once summarized
+    idle INTEGER DEFAULT 0,
+    private INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS samples_ts ON samples(ts);
+CREATE TABLE IF NOT EXISTS activities (
+    id INTEGER PRIMARY KEY,
+    start_ts REAL, end_ts REAL,
+    summary TEXT, category TEXT, project TEXT, focus INTEGER
+);
+CREATE INDEX IF NOT EXISTS activities_ts ON activities(start_ts);
+CREATE TABLE IF NOT EXISTS reminders (
+    id INTEGER PRIMARY KEY,
+    text TEXT NOT NULL,
+    due_ts REAL NOT NULL,
+    created_ts REAL,
+    heads_up INTEGER DEFAULT 0,
+    notified INTEGER DEFAULT 0,
+    done INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS reports (
+    day TEXT PRIMARY KEY,
+    path TEXT, created_ts REAL
+);
+"""
+
+
+class DB:
+    def __init__(self, path: Path):
+        self.path = Path(path)
+        self.lock = threading.Lock()
+        self._open()
+
+    def _open(self):
+        self.conn = sqlite3.connect(str(self.path), check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.executescript(SCHEMA)
+        self.conn.commit()
+        try:
+            os.chmod(self.path, 0o600)
+        except OSError:
+            pass
+
+    def q(self, sql: str, args: tuple = ()) -> list:
+        with self.lock:
+            return self.conn.execute(sql, args).fetchall()
+
+    def x(self, sql: str, args: tuple = ()) -> int:
+        with self.lock:
+            cur = self.conn.execute(sql, args)
+            self.conn.commit()
+            return cur.lastrowid
+
+    # ---- samples -------------------------------------------------------
+    def add_sample(self, ts, dur, app, title, url, ocr, idle=False, private=False):
+        self.x(
+            "INSERT INTO samples(ts,dur,app,title,url,ocr,idle,private) VALUES (?,?,?,?,?,?,?,?)",
+            (ts, dur, app, title, url, ocr, int(idle), int(private)),
+        )
+
+    def samples_between(self, start, end):
+        return self.q("SELECT * FROM samples WHERE ts>=? AND ts<? ORDER BY ts", (start, end))
+
+    def wipe_ocr_before(self, ts):
+        self.x("UPDATE samples SET ocr=NULL WHERE ts<?", (ts,))
+
+    # ---- activities ----------------------------------------------------
+    def add_activity(self, start, end, summary, category, project, focus):
+        self.x(
+            "INSERT INTO activities(start_ts,end_ts,summary,category,project,focus) VALUES (?,?,?,?,?,?)",
+            (start, end, summary, category, project, focus),
+        )
+
+    def last_activity_end(self):
+        r = self.q("SELECT MAX(end_ts) AS m FROM activities")
+        return r[0]["m"] if r and r[0]["m"] else None
+
+    def activities_between(self, start, end):
+        return self.q(
+            "SELECT * FROM activities WHERE start_ts>=? AND start_ts<? ORDER BY start_ts", (start, end)
+        )
+
+    # ---- reminders -----------------------------------------------------
+    def add_reminder(self, text, due_ts):
+        return self.x(
+            "INSERT INTO reminders(text,due_ts,created_ts) VALUES (?,?,?)", (text, due_ts, time.time())
+        )
+
+    def upcoming_reminders(self, limit=10):
+        return self.q(
+            "SELECT * FROM reminders WHERE done=0 AND due_ts>=? ORDER BY due_ts LIMIT ?",
+            (time.time() - 3600, limit),
+        )
+
+    def reminders_between(self, start, end):
+        return self.q("SELECT * FROM reminders WHERE due_ts>=? AND due_ts<? ORDER BY due_ts", (start, end))
+
+    def mark_reminder(self, rid, field):
+        assert field in ("heads_up", "notified", "done")
+        self.x(f"UPDATE reminders SET {field}=1 WHERE id=?", (rid,))
+
+    # ---- reports & housekeeping -----------------------------------------
+    def report_exists(self, day):
+        return bool(self.q("SELECT 1 FROM reports WHERE day=?", (day,)))
+
+    def save_report(self, day, path):
+        self.x("INSERT OR REPLACE INTO reports(day,path,created_ts) VALUES (?,?,?)", (day, str(path), time.time()))
+
+    def prune(self, keep_days):
+        cutoff = time.time() - keep_days * 86400
+        self.x("DELETE FROM samples WHERE ts<?", (cutoff,))
+        self.x("DELETE FROM activities WHERE end_ts<?", (cutoff,))
+
+    def wipe_everything(self):
+        with self.lock:
+            self.conn.close()
+            for suffix in ("", "-wal", "-shm", "-journal"):
+                p = Path(str(self.path) + suffix)
+                if p.exists():
+                    p.unlink()
+            self._open()
