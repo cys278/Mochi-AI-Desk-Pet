@@ -10,7 +10,7 @@ import threading
 import time
 from datetime import datetime
 
-from . import capture, privacy, report
+from . import capture, privacy, progress, report
 from .brain import rule_category
 from .config import REPORTS_DIR
 
@@ -26,6 +26,8 @@ def notify(title: str, text: str):
 
 
 class Watcher(threading.Thread):
+    """Looks at the screen every few seconds. Also runs focus sessions and Mochi's XP."""
+
     def __init__(self, cfg, db, mood, say):
         super().__init__(daemon=True)
         self.cfg, self.db, self.mood, self.say = cfg, db, mood, say
@@ -39,17 +41,65 @@ class Watcher(threading.Thread):
         self._focus_last = None
         self._focus_milestone = 0
         self._last_mood = None
+        # growth
+        self.xp_min = float(db.get_meta("xp_min", 0) or 0)
+        self.level = progress.level_for(self.xp_min)
+        self._ticks = 0
+        # focus session (pomodoro)
+        self.session_end = None
+        self.session_len = 0
+        self.break_end = None
+        self._session_nag = 0.0
+        self.current_app = ""
 
-    def _set_mood(self, m):
-        if m != self._last_mood:
+    def _set_mood(self, m, force=False):
+        if force or m != self._last_mood:
             self._last_mood = m
             self.mood(m)
 
+    # ---- focus sessions --------------------------------------------------
+    def start_session(self, minutes: int):
+        self.session_end = time.time() + minutes * 60
+        self.session_len = minutes
+        self.break_end = None
+        self._session_nag = 0.0
+        self.say(f"Focus session started: {minutes} minutes. I'll guard you from distractions! 🛡️", 6, "session")
+
+    def stop_session(self):
+        if self.session_end:
+            self.session_end = None
+            self.say("Focus session stopped. That's okay, we'll try again later 🌱", 5, "info")
+
+    def _check_session(self, now):
+        if self.session_end and now >= self.session_end:
+            bonus = max(5, self.session_len // 5)
+            self.session_end = None
+            self._add_xp(bonus)
+            self.break_end = now + 5 * 60
+            self._set_mood("happy", force=True)
+            self.say(f"Focus session complete! {self.session_len} minutes 🎉 +{bonus} bonus XP. "
+                     "Take a 5 minute break ☕", 12, "milestone")
+        elif self.break_end and now >= self.break_end:
+            self.break_end = None
+            self.say("Break's over! Ready for another round? 💪", 8, "heads_up")
+
+    # ---- XP ----------------------------------------------------------------
+    def _add_xp(self, minutes):
+        self.xp_min += minutes
+        lvl = progress.level_for(self.xp_min)
+        if lvl > self.level:
+            self.level = lvl
+            name = progress.NAMES[min(lvl, len(progress.NAMES)) - 1]
+            self.say(f"LEVEL UP! I'm level {lvl} now: {name} 🌸 Thanks for focusing!", 10, "levelup")
+        self.db.set_meta("xp_min", round(self.xp_min, 2))
+
+    # ---- main loop ---------------------------------------------------------
     def run(self):
         interval = self.cfg["capture_interval_sec"]
         while not self.stop_flag.is_set():
             t0 = time.time()
             try:
+                self._check_session(t0)
                 if self.paused.is_set():
                     self._set_mood("sleep")
                 else:
@@ -70,9 +120,11 @@ class Watcher(threading.Thread):
             away = now - self._was_idle_since
             self._was_idle_since = None
             if away > 300:
-                self.say(f"Welcome back! You were away {report.fmt_dur(away)}.", 5)
+                self._set_mood("happy", force=True)
+                self.say(f"Welcome back! You were away {report.fmt_dur(away)}.", 5, "welcome")
 
         app, title, url, private = capture.front_window()
+        self.current_app = app
         if private or privacy.is_blocked(app, title, url, self.cfg):
             # record that time passed, but nothing about what was on screen
             self.db.add_sample(now, interval, app if not private else "Private window", None, None, None, private=True)
@@ -83,21 +135,29 @@ class Watcher(threading.Thread):
         if text:
             text = privacy.redact(text)[: self.cfg["ocr_max_chars"]]
         self.db.add_sample(now, interval, app, title, url, text)
-        self._update_mood(now, app, title, url)
+        self._update_mood(now, app, title, url, interval)
 
-    def _update_mood(self, now, app, title, url):
+    def _update_mood(self, now, app, title, url, interval):
         cat = rule_category(app, title, url, self.cfg["distracting_keywords"])
         if cat == "Distraction":
             self._distract_since = self._distract_since or now
-            mins = (now - self._distract_since) / 60
+            secs = now - self._distract_since
+            mins = secs / 60
+            if self.session_end and secs >= 20 and now - self._session_nag > 120:
+                self._session_nag = now
+                left = int((self.session_end - now) // 60) + 1
+                self._set_mood("pout", force=True)
+                self.say(f"Hey! We're in a focus session 😤 {left} min left. Back to work?", 8, "nag")
+                return
             if mins >= 10 and int(mins // 10) > self._distract_nag:
                 self._distract_nag = int(mins // 10)
-                self.say(f"Psst... {int(mins)} min on {app or 'that'} 👀", 6)
-            self._set_mood("pout" if mins >= 10 else "neutral")
+                self.say(f"Psst... {int(mins)} min on {app or 'that'} 👀", 7, "nag")
+            self._set_mood("pout" if mins >= 5 else "neutral")
             return
         self._distract_since, self._distract_nag = None, 0
 
         if cat in ("Deep work", "Learning"):
+            self._add_xp(interval / 60)
             if not self._focus_last or now - self._focus_last > 120:
                 self._focus_since, self._focus_milestone = now, 0
             self._focus_last = now
@@ -107,7 +167,7 @@ class Watcher(threading.Thread):
                               (90, "90 minutes of deep work. You're on fire. Take a real break! 🔥")):
                 if mins >= mark and self._focus_milestone < mark:
                     self._focus_milestone = mark
-                    self.say(msg, 6)
+                    self.say(msg, 7, "milestone")
             self._set_mood("happy" if mins >= 10 else "neutral")
         else:
             self._set_mood("neutral")
@@ -152,12 +212,12 @@ class Scheduler(threading.Thread):
                 self.db.mark_reminder(r["id"], "notified")
                 self.db.mark_reminder(r["id"], "heads_up")
                 self.mood("alert")
-                self.say(f"⏰ Now: {r['text']}", 15)
+                self.say(f"⏰ Now: {r['text']}", 15, "reminder")
                 notify("Mochi reminder", r["text"])
             elif not r["heads_up"] and due - now <= 15 * 60 and due - r["created_ts"] > 20 * 60:
                 self.db.mark_reminder(r["id"], "heads_up")
                 when = datetime.fromtimestamp(due).strftime("%H:%M")
-                self.say(f"Heads up! '{r['text']}' at {when}", 10)
+                self.say(f"Heads up! '{r['text']}' at {when}", 10, "heads_up")
                 notify("Coming up at " + when, r["text"])
 
     def maybe_summarize(self, force=False):
@@ -205,7 +265,7 @@ class Scheduler(threading.Thread):
             return
         self._report_running = True
         try:
-            self.say("Writing today's report... ✍️", 5)
+            self.say("Writing today's report... ✍️", 5, "info")
             self.maybe_summarize(force=True)
             path = report.generate(self.db, self.brain, self.cfg, REPORTS_DIR, use_ai=self.ai_ok)
             self.on_report(str(path))

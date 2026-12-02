@@ -58,7 +58,7 @@ def test_flow():
         else:         db.add_sample(ts, 5, "Slack", "general", "", "hi team")
     db.add_reminder("Submit report", t + 1800); db.mark_reminder(1, "done")
     db.add_reminder("Email Sam", t + 2000)
-    sch = Scheduler(cfg, db, brain, lambda m: None, lambda s, n: None, lambda p: None)
+    sch = Scheduler(cfg, db, brain, lambda m: None, lambda *a: None, lambda p: None)
     sch.ai_ok = False
     sch.maybe_summarize(force=True)
     acts = db.activities_between(t - 10, t + 99999)
@@ -73,6 +73,15 @@ def test_flow():
     print(report.stats_as_text(st)[:600]); print(path)
     db.wipe_everything()
     assert not db.q("SELECT * FROM samples")
+
+
+
+def test_progress_and_speech():
+    from mochi import progress, sounds
+    assert progress.level_for(0) == 1 and progress.level_for(30) == 2 and progress.level_for(5000) == 11
+    assert progress.progress(45)[2:] == (15, 60)
+    assert sounds._speakable("🎯 Focused 1h 05m of 11m") == "Focused 1 hours 05 minutes of 11 minutes"
+
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):

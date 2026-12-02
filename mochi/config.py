@@ -26,6 +26,11 @@ DEFAULTS = {
     "keep_days": 30,
     # Max characters of screen text kept per screenshot
     "ocr_max_chars": 1200,
+    # Sound effects, and Mochi talking out loud (macOS voices)
+    "sound": True,
+    "voice": True,
+    "voice_name": "",      # e.g. "Samantha"; empty = your Mac's default voice
+    "voice_rate": 195,
     # Never capture these apps (matched case-insensitively, substring)
     "blocked_apps": [
         "1Password", "Bitwarden", "LastPass", "Dashlane", "Keychain Access",
@@ -58,3 +63,8 @@ def load() -> dict:
         CONFIG_PATH.write_text(json.dumps(DEFAULTS, indent=2))
         os.chmod(CONFIG_PATH, 0o600)
     return cfg
+
+
+def save(cfg: dict):
+    CONFIG_PATH.write_text(json.dumps(cfg, indent=2))
+    os.chmod(CONFIG_PATH, 0o600)

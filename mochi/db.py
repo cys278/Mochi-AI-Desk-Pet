@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS reminders (
     notified INTEGER DEFAULT 0,
     done INTEGER DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS reports (
     day TEXT PRIMARY KEY,
     path TEXT, created_ts REAL
@@ -113,6 +114,18 @@ class DB:
     def mark_reminder(self, rid, field):
         assert field in ("heads_up", "notified", "done")
         self.x(f"UPDATE reminders SET {field}=1 WHERE id=?", (rid,))
+
+    # ---- small key/value store (XP etc.) ---------------------------------
+    def get_meta(self, key, default=None):
+        r = self.q("SELECT value FROM meta WHERE key=?", (key,))
+        return r[0]["value"] if r else default
+
+    def set_meta(self, key, value):
+        self.x("INSERT OR REPLACE INTO meta(key,value) VALUES (?,?)", (key, str(value)))
+
+    def latest_activity(self):
+        r = self.q("SELECT * FROM activities WHERE category!='Away' ORDER BY end_ts DESC LIMIT 1")
+        return r[0] if r else None
 
     # ---- reports & housekeeping -----------------------------------------
     def report_exists(self, day):

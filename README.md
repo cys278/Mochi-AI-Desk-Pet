@@ -9,6 +9,11 @@ Mochi is a small dumpling that sits on your Mac's desktop. It watches what you w
 - 👀 **Notices what you're doing.** Every 5 seconds it checks the active app and window, reads the screen with Apple's built-in OCR, and every 10 minutes a local AI sums it up ("Debugging the login API in VS Code").
 - 🐾 **Reacts like a pet.** It's happy when you're focused, pouts when you're distracted, gets sleepy when you're away and naps when you pause it. It celebrates 25, 50 and 90-minute focus streaks.
 - 📌 **Remembers your plans.** Add reminders in plain English ("submit report Friday 3pm", "call mom in 20 minutes"). You get a heads-up 15 minutes before, then a nudge on time.
+- 🍅 **Focus sessions.** Start a 25, 50 or 90-minute session. Mochi shows a countdown and protests if you open YouTube mid-session.
+- 🌸 **Grows as you focus.** Every focused minute is 1 XP. Mochi's sprout grows leaves, then a bud, then a flower (11 levels).
+- 💬 **Ask Mochi.** "What did I work on this morning?" "When was I most focused?" It answers from your own day.
+- 🔊 **Sounds and voice.** Built-in Mac sounds and voice for reminders, milestones and level-ups (both can be turned off).
+- 💕 **Petting.** Rub your mouse back and forth over Mochi for hearts. Its eyes follow your cursor.
 - 📊 **Writes a daily report.** At 6 pm you get a page with focus time, where your time went, a timeline, your planned tasks, and personal feedback written by the AI.
 
 ## Privacy and security (the important part)
@@ -45,8 +50,8 @@ Grant these to the app you run Mochi from (Terminal, iTerm or VS Code):
 
 ## Using Mochi
 
-- **Click** Mochi to see "today so far".
-- **Right-click** (or use Mochi's menu bar icon) to add reminders, mark tasks done, write a report now, pause, or delete your data.
+- **Click** Mochi to see "today so far". **Double-click** for a jump. **Rub** your mouse over it to pet it.
+- **Right-click** (or use Mochi's menu bar icon) to start a focus session, ask Mochi a question, turn sound/voice on or off, add reminders, mark tasks done, write a report now, pause, or delete your data.
 - **Drag** to move it anywhere.
 - Reports are saved to `~/Documents/Mochi Reports/`.
 

@@ -1,6 +1,7 @@
 """Start Mochi: python main.py"""
 from __future__ import annotations
 
+import random
 import signal
 import sys
 
@@ -41,12 +42,14 @@ def main():
 
     if not capture.has_screen_permission():
         pet.speak("I need Screen Recording permission to see your work. "
-                  "Allow it in System Settings → Privacy & Security, then restart me.", 20)
+                  "Allow it in System Settings → Privacy & Security, then restart me.", 20, "nag")
     elif not brain.available():
         pet.speak(f"Hi! I'm Mochi 🍡 My AI brain ({cfg['ollama_model']}) isn't running, "
-                  "so I'll use simple mode for now.", 10)
+                  "so I'll use simple mode for now.", 10, "welcome")
     else:
-        pet.speak("Hi! I'm Mochi 🍡 I'll keep you company today.", 6)
+        pet.speak(random.choice(["Hi! I'm Mochi 🍡 I'll keep you company today.",
+                                "Mochi reporting for duty! 🍡 Let's have a great session.",
+                                "Hello again! 🌱 Rub me with your mouse if you need a pet break."]), 7, "welcome")
 
     watcher.start()
     scheduler.start()
