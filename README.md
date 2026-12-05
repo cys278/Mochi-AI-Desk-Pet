@@ -1,8 +1,41 @@
-# 🍡 Mochi: an AI desk pet that keeps you company while you work
+# 🍡 Mochi: a private, on-device AI desk pet for macOS
 
-Mochi is a small dumpling that sits on your Mac's desktop. It watches what you work on, cheers you on during focus streaks, gives you a look when you've been on YouTube too long, reminds you about your plans, and writes you a friendly report at the end of the day.
+[![CI](https://github.com/cys278/Mochi-AI-Desk-Pet/actions/workflows/ci.yml/badge.svg)](https://github.com/cys278/Mochi-AI-Desk-Pet/actions/workflows/ci.yml)
+![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon-pink)
+![Local AI](https://img.shields.io/badge/AI-100%25%20local-ff8fab)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
-**100% free. 100% local. Nothing you do ever leaves your Mac.**
+Mochi sits on your desktop, understands what you're working on, cheers on your focus, nudges you off YouTube,
+tracks deadlines, reminders and job applications, answers questions about your work history, and writes you a
+daily report. **Everything runs on your Mac.** The only network connection it makes is to a local AI on
+`localhost`, and a test in CI fails if that ever changes.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/cys278/Mochi-AI-Desk-Pet/main/install.sh | bash
+```
+
+## Engineering highlights
+
+- **Privacy you can verify, not just a promise.** `tests/test_privacy.py` runs the whole pipeline (AI summaries,
+  reports, history search, MCP server) behind a socket guard that fails on any non-localhost connection, plus a
+  static audit of networking imports. Sensitive fields are encrypted at rest with a key in the macOS Keychain.
+  [Threat model →](PRIVACY.md)
+- **MCP server for AI assistants.** Claude Desktop, Cursor or any MCP client can ask "what did I work on this
+  week?" or "add a deadline". Zero dependencies (runs on Apple's Python 3.9), conformance-tested in CI with the
+  official MCP SDK client. Shares summaries only by default.
+- **On-device RAG ("Ask your history").** Local embeddings plus hybrid semantic/keyword search over 30 days of
+  activity, with answers grounded in the matching moments: *"When did I last work on the VLAN lab?"*
+- **Measured, not guessed.** `tools/eval_models.py` benchmarks local LLMs on a labeled dataset with the exact
+  production prompt (accuracy, macro-F1, valid-JSON rate, latency, memory) against a rules-only baseline (83%).
+  `tools/benchmark.py` measures Mochi's real CPU, memory, energy and pipeline cost. Results:
+  [EVAL.md](docs/EVAL.md) · [BENCHMARKS.md](docs/BENCHMARKS.md).
+- **Adaptive capture pipeline.** 5s while typing, 15s while reading, 30s when away, titles-only below 20% battery.
+  Perceptual diffing skips OCR on unchanged frames, and the LLM runs once per 10 minutes, not per screenshot.
+- **Every support issue became a diagnostic.** `./doctor.sh` (or 🩺 in the menu) checks Rosetta vs. arm64,
+  Anaconda/Qt conflicts, iCloud-synced installs, permissions, Ollama models, settings typos and DB integrity,
+  and prints the fix for each.
+- **Tested and typed.** 35+ tests, ruff, mypy, CI on Apple Silicon for both Python 3.11 and the 3.9 users
+  actually run. Decisions are written down: [architecture](docs/ARCHITECTURE.md) · [ADRs](docs/adr/).
 
 ## What it does
 
@@ -35,39 +68,33 @@ Mochi is a small dumpling that sits on your Mac's desktop. It watches what you w
 - 💕 Petting, eyes that follow your cursor, sounds and a voice.
 - 🎬 **Demo mode**: a 90-second scripted tour with fake data, made for screen recordings.
 
-## Privacy and security (the important part)
+## Install
 
-| Promise | How it's kept |
-|---|---|
-| No data leaves your Mac | The AI runs locally through Ollama. Mochi **refuses** to connect to any AI server that isn't `localhost` (see `brain.py`). It has no analytics, accounts or cloud. |
-| No screenshots are kept | Each screenshot is OCR'd and **deleted immediately**. Unchanged screens aren't even read. |
-| Screen text is short-lived | Screen text is deleted as soon as it's summarized (every ~10 minutes). Only one-line summaries are kept. |
-| Sensitive apps are never seen | Password managers, banking, login and checkout pages, and Chrome/Brave/Edge incognito windows are skipped entirely. |
-| Secrets get scrubbed | Card numbers, emails, phone numbers, API keys and "password: …" text are redacted before anything is stored. |
-| You're in control | Pause (Mochi naps), "Delete all my data", and history auto-deletes after 30 days. Data lives in `~/.mochi`, readable only by your user account. |
+Requirements: a Mac with Apple Silicon and 8 GB+ of RAM, plus the free local AI:
 
-> ⚠️ Safari **Private** windows can't be detected automatically. Pause Mochi first, or add `Safari` to `blocked_apps`.
-
-## Install (about 5 minutes)
-
-Requirements: a Mac with Apple Silicon (M1/M2/M3/M4) and 8 GB+ of RAM.
-
-1. Install the free local AI: download **Ollama** from https://ollama.com/download, drag it into Applications and open it once.
-2. In Terminal:
-   ```bash
-   git clone https://github.com/cys278/Mochi-AI-Desk-Pet.git
-   cd Mochi-AI-Desk-Pet
-   ./setup.sh
-   ```
-3. Start Mochi like any app: press **⌘ + Space**, type **Mochi**, press Enter.
-
-`setup.sh` creates a **Mochi** app in `~/Applications` and installs Mochi into `~/.mochi` (outside iCloud-synced and privacy-protected folders). After changing the code, run `./setup.sh` again to update the app. It works fine with Anaconda installed. Re-run `./setup.sh` any time to repair things.
+1. Install **Ollama** from https://ollama.com/download and open it once.
+2. Run the one-liner above (or clone the repo and run `./setup.sh`). Re-run it any time to update.
+3. Optional: `ollama pull nomic-embed-text` enables meaning-based history search (otherwise it uses keywords).
+4. Open Mochi with **⌘ + Space → Mochi**.
 
 ### Permissions macOS will ask for
 Grant these to **Mochi** (or to Terminal if you start it with `./run.sh`):
 1. **Screen Recording.** System Settings → Privacy & Security → Screen Recording. After allowing it, quit Mochi and open it again.
 2. **Accessibility.** Needed to read window titles. System Settings → Privacy & Security → Accessibility.
 3. **Automation** ("wants to control System Events / Chrome"). Click Allow. This is how Mochi reads the active window and tab.
+
+If anything misbehaves, run `./doctor.sh` or right-click Mochi → ✨ More → 🩺 Run checkup.
+
+## Connect AI assistants (MCP)
+
+```bash
+~/.mochi/venv/bin/python ~/.mochi/app/tools/install_mcp.py      # Claude Desktop and/or Cursor
+```
+
+Restart the assistant and ask *"What did I work on this week? (use Mochi)"*. Tools: day/week summaries,
+history search, reminders & deadlines (list, add, complete), standup notes, study time, job applications.
+Results become part of that assistant's conversation; with a cloud assistant they go to its provider, so Mochi
+shares summaries only unless you set `"mcp_detail": "full"`.
 
 ## Using Mochi
 
@@ -90,33 +117,19 @@ Edit `~/.mochi/config.json` and restart Mochi:
 | `focus_keywords` | claude, chatgpt, workday… | What counts as focused work |
 | `distracting_keywords` | youtube, reddit… | What counts as distraction |
 | `keep_days` | 30 | History retention |
+| `embed_model` | `nomic-embed-text` | Local embedding model for history search (optional) |
+| `mcp_detail` | `summaries` | What AI assistants can see via MCP: `summaries` or `full` |
+| `low_battery_pct` | 20 | Below this on battery, Mochi reads titles only and looks less often |
+| `skin` | `mochi` | `mochi`, `cat` or `dog` (also in the menu) |
 
-## Design decisions
+## Development
 
-- **Local-only by construction.** The AI client refuses any non-localhost server, screenshots are deleted after OCR, and screen text is deleted once summarized. Privacy isn't a setting, it's the architecture.
-- **Cheap signals first, AI last.** Window titles and URLs answer most questions for free; OCR runs only when the screen actually changed (perceptual diff); the LLM runs once per 10 minutes on a compact text log, not on 5,000 screenshots a day.
-- **Rules + AI, each where it's strongest.** Deterministic rules decide distraction/focus live (fast, predictable, testable); the AI labels the ambiguous time afterwards for the report.
-- **Push-to-talk, not a wake word.** An always-on microphone in an app that already watches your screen is the wrong trade-off. Voice uses Apple's on-device recognition, so audio never leaves the Mac either.
-- **Poll the cursor for petting.** macOS only sends hover events to the active app, and a desk pet is almost never active, so Mochi polls the cursor position itself.
-- **Boring, robust install.** A clean environment (Anaconda can't interfere), native arm64 launch (no Rosetta surprises), and an install folder outside iCloud and privacy-protected folders. Each of those came from a real bug.
-
-## How it works
-
-```
-screen ──► Watcher (every 5s) ──► privacy filter ──► OCR (Apple Vision) ──► redact ──► SQLite
-                                                                                  │
-                          Scheduler (every 20s) ◄─────────────────────────────────┘
-                          ├─ summaries via local AI (Ollama)  → screen text deleted
-                          ├─ reminders → pet bubble + macOS notification
-                          └─ daily report → HTML in ~/Documents/Mochi Reports
-Pet (PySide6) ◄── moods & speech bubbles
-```
-
-Built with Python, PySide6, Apple Vision (via PyObjC), SQLite and Ollama.
-
-## Run the tests
 ```bash
-~/.mochi/venv/bin/python tests/test_core.py
+pip install -r requirements.txt pytest ruff mypy mcp
+ruff check . && mypy && pytest -q                       # what CI runs
+python tools/eval_models.py --models llama3.2:3b qwen2.5:7b gemma2:2b
+python tools/label.py --count 40                        # label your own data (stays in ~/.mochi)
+python tools/benchmark.py --minutes 15                  # with Mochi running
 ```
 
 ## License

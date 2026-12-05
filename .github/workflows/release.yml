@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test before releasing
+        run: |
+          pip install -r requirements.txt pytest "mcp>=1.2"
+          pytest -q
+      - name: Package
+        run: |
+          NAME="Mochi-${GITHUB_REF_NAME}"
+          git archive --format=zip --prefix="${NAME}/" -o "${NAME}.zip" HEAD
+          shasum -a 256 "${NAME}.zip" > "${NAME}.zip.sha256"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            Mochi-*.zip
+            Mochi-*.zip.sha256
+          generate_release_notes: true

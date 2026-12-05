@@ -1,0 +1,45 @@
+[project]
+name = "mochi-desk-pet"
+version = "1.0.0"
+description = "A private, on-device AI desk pet for macOS"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+
+[tool.ruff]
+target-version = "py39"
+line-length = 130
+extend-exclude = ["tools/make_icon.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "I"]
+ignore = [
+    "E731",   # small lambdas are fine for Qt callbacks
+    "SIM105", # explicit try/except/pass reads clearer in UI code
+    "B008",
+    "UP007",  # keep Optional/Union style flexible for py3.9 runtime
+    "SIM108",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"main.py" = ["E402", "SIM115"]          # Qt plugin path must be fixed before PySide6 is imported; lock file stays open
+"mochi/pages.py" = ["E501"]             # inline HTML/CSS templates
+"mochi/report.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["mochi", "fake_ollama", "eval_models"]
+
+[tool.mypy]
+python_version = "3.12"   # type-check only; runtime syntax stays 3.9 (enforced by ruff target-version)
+ignore_missing_imports = true
+check_untyped_defs = false
+warn_unused_ignores = false
+files = ["mochi/insights.py", "mochi/timeparse.py", "mochi/privacy.py", "mochi/config.py",
+         "mochi/progress.py", "mochi/report.py", "mochi/card.py", "mochi/doctor.py",
+         "mochi/memory.py", "mochi/crypto.py", "mcp_server.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[[tool.mypy.overrides]]
+module = ["numpy.*", "PIL.*"]
+follow_imports = "skip"

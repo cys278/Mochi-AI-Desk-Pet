@@ -6,8 +6,10 @@ Screenshots are written to a private temp folder and deleted right after OCR.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageStat
@@ -86,20 +88,32 @@ class ScreenReader:
         self.change_threshold = change_threshold
         self._last_thumb = None
         self._vision = _load_vision()
+        # cost accounting for the benchmark (see tools/benchmark.py)
+        self.captures = self.unchanged = self.ocr_runs = 0
+        self.capture_ms = self.ocr_ms = 0.0
 
     def read(self) -> str | None:
         """Return new screen text, or None if the screen hasn't changed."""
         path = _TMP / "shot.png"
         try:
+            t0 = time.perf_counter()
             subprocess.run(["screencapture", "-x", "-m", "-t", "png", str(path)], timeout=5, check=True)
             with Image.open(path) as img:
                 thumb = img.convert("L").resize((96, 60))
+            self.captures += 1
+            self.capture_ms += (time.perf_counter() - t0) * 1000
             if self._last_thumb is not None:
+                # perceptual diff on a tiny grayscale thumbnail: skip OCR when nothing really changed
                 diff = ImageStat.Stat(ImageChops.difference(thumb, self._last_thumb)).mean[0]
                 if diff < self.change_threshold:
+                    self.unchanged += 1
                     return None
             self._last_thumb = thumb
-            return self._ocr(path)
+            t1 = time.perf_counter()
+            text = self._ocr(path)
+            self.ocr_runs += 1
+            self.ocr_ms += (time.perf_counter() - t1) * 1000
+            return text
         except (subprocess.SubprocessError, OSError):
             return None
         finally:
@@ -175,3 +189,22 @@ def last_git_commit(repo: str) -> tuple[float, str] | None:
             return mtime, msg.split(":", 1)[-1].strip()
         return mtime, ""
     return None
+
+
+_battery_cache: tuple[float, tuple[int, bool] | None] = (0.0, None)
+
+
+def battery() -> tuple[int, bool] | None:
+    """(percent, on_power_adapter), or None on Macs without a battery. Cached for a minute."""
+    global _battery_cache
+    if time.time() - _battery_cache[0] < 60:
+        return _battery_cache[1]
+    out = ""
+    try:
+        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=2).stdout
+    except (subprocess.SubprocessError, OSError):
+        pass
+    m = re.search(r"(\d+)%", out)
+    val = (int(m.group(1)), "AC Power" in out) if m else None
+    _battery_cache = (time.time(), val)
+    return val

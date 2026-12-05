@@ -62,6 +62,21 @@ class Brain:
         except Exception:
             return False
 
+    def embed(self, texts: list[str], timeout: float = 120) -> list[list[float]] | None:
+        """Embeddings from the local embedding model, or None if it isn't installed/running."""
+        model = self.cfg.get("embed_model", "nomic-embed-text")
+        if not texts:
+            return []
+        body = {"model": model, "input": texts}
+        req = urllib.request.Request(self.url + "/api/embed", data=json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                out = json.load(r).get("embeddings")
+            return out if out and len(out) == len(texts) else None
+        except Exception:
+            return None
+
     def generate(self, prompt: str, system: str = "", as_json: bool = False, timeout: float = 120) -> str:
         body = {"model": self.model, "prompt": prompt, "system": system, "stream": False,
                 "options": {"temperature": 0.3}}
@@ -73,8 +88,9 @@ class Brain:
             return json.load(r).get("response", "").strip()
 
     # ---- tasks ---------------------------------------------------------
-    def summarize(self, samples: list, use_ai: bool) -> dict:
-        """Turn a few minutes of samples into {summary, category, project, focus}."""
+    def summarize(self, samples: list, use_ai: bool, strict: bool = False) -> dict:
+        """Turn a few minutes of samples into {summary, category, project, focus}.
+        strict=True raises instead of falling back to the rules (used by the evaluation harness)."""
         active = [s for s in samples if not s["idle"]]
         if not active:
             return {"summary": "Away from the computer", "category": "Away", "project": "", "focus": 0}
@@ -94,6 +110,7 @@ class Brain:
 
         lines, seen = [], set()
         for s in active:
+            key: object
             if s["private"]:
                 key = "private"
                 text = "[private window - not captured]"
@@ -107,7 +124,10 @@ class Brain:
             seen.add(key)
             lines.append(text)
         log = "\n".join(lines)[:6000]
-        app_mix = ", ".join(f"{a} ({n * self.cfg['capture_interval_sec'] // 60}m)" for a, n in apps.most_common(5))
+        secs: Counter = Counter()
+        for s in active:
+            secs[s["app"] or "?"] += s.get("dur", 5) if isinstance(s, dict) else 5
+        app_mix = ", ".join(f"{a} ({int(t // 60)}m)" for a, t in secs.most_common(5))
 
         prompt = f"""Here is what was on a person's screen over the last few minutes.
 Apps used: {app_mix}
@@ -123,12 +143,16 @@ Reply with JSON only:
             data = json.loads(self.generate(prompt, system="You summarize computer activity. Be brief and factual.",
                                             as_json=True))
             if data.get("category") not in CATEGORIES:
+                if strict:
+                    raise ValueError(f"model returned an invalid category: {data.get('category')!r}")
                 data["category"] = fallback["category"]
             data["focus"] = max(1, min(5, int(data.get("focus", 3))))
             data["summary"] = str(data.get("summary") or fallback["summary"])[:200]
             data["project"] = str(data.get("project") or "")[:80]
             return data
         except Exception:
+            if strict:
+                raise
             return fallback
 
     def parse_reminder(self, text: str, now: datetime) -> tuple[str, datetime] | None:

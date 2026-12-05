@@ -35,7 +35,8 @@ def compute_stats(db, cfg, day: datetime) -> dict:
                 return a
         return None
 
-    cat_time, app_time = defaultdict(float), defaultdict(float)
+    cat_time: defaultdict[str, float] = defaultdict(float)
+    app_time: defaultdict[str, float] = defaultdict(float)
     active = idle = 0.0
     focus_run = best_run = 0.0
     last_focus_ts = None

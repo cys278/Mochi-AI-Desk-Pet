@@ -34,7 +34,7 @@ clean "$VENV/bin/pip" install -q -r requirements.txt
 echo "📁 Copying Mochi to $APPDIR/app ..."
 RUNDIR="$APPDIR/app"
 rm -rf "$RUNDIR"; mkdir -p "$RUNDIR"
-cp -R main.py run.sh requirements.txt mochi assets "$RUNDIR/"
+cp -R main.py mcp_server.py run.sh requirements.txt mochi assets tools eval "$RUNDIR/"
 find "$RUNDIR" -name __pycache__ -prune -exec rm -rf {} +
 chmod +x "$RUNDIR/run.sh"
 

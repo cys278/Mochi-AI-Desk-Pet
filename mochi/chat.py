@@ -12,9 +12,19 @@ import time
 from datetime import datetime
 
 from PySide6.QtCore import QEasingCurve, QPointF, QPropertyAnimation, QRect, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                               QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from . import insights, progress, report, skins, sounds, style, timeparse, voice
 
@@ -533,6 +543,12 @@ class ChatPanel(QWidget):
             n = len(db.jobs(time.time() - 7 * 86400))
             self.reply_ready.emit(f"💼 Logged: {role or 'a role'} at {company}! That's #{n} this week. Fingers crossed 🤞")
             return True
+        from .memory import QUESTION
+        if QUESTION.search(low):
+            self._start_typing()
+            mem, ai = self.pet.scheduler.memory, self.pet.scheduler.ai_ok
+            threading.Thread(target=lambda: self.reply_ready.emit(mem.answer(text, ai)), daemon=True).start()
+            return True
         if "where was i" in low or "what was i doing" in low:
             ctx = pet.watcher.break_context or insights.where_was_i(db, cfg)
             self.reply_ready.emit(f"📍 {ctx}")
@@ -659,6 +675,7 @@ Mochi:"""
     def _mac_setup(self):
         try:
             import ctypes
+
             import objc
             ptr = int(self.winId())
             try:

@@ -1,11 +1,13 @@
-import sys, time, tempfile, sqlite3
+import sys
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from mochi import timeparse, privacy, report
+from mochi import privacy, report, timeparse
+from mochi.brain import Brain, rule_category
 from mochi.config import DEFAULTS
 from mochi.db import DB
-from mochi.brain import Brain, rule_category
 
 NOW = datetime(2026, 12, 1, 17, 50)  # Tuesday
 
@@ -47,10 +49,9 @@ def test_focus_sites():
 
 
 def test_brain_local_only():
-    try:
-        Brain({**DEFAULTS, "ollama_url": "https://evil.example.com"}); assert False
-    except ValueError:
-        pass
+    import pytest
+    with pytest.raises(ValueError):
+        Brain({**DEFAULTS, "ollama_url": "https://evil.example.com"})
 
 def test_flow():
     from mochi.engine import Scheduler
@@ -62,12 +63,18 @@ def test_flow():
     t = day.timestamp()
     for i in range(720):  # 1h of samples
         ts = t + i * 5
-        if i < 400:   db.add_sample(ts, 5, "Code", "api.py — myproj", "", "def login(): ...")
-        elif i < 500: db.add_sample(ts, 5, "Google Chrome", "lofi - YouTube", "https://youtube.com/x", "music")
-        elif i < 520: db.add_sample(ts, 5, "1Password", None, None, None, private=True)
-        elif i < 600: db.add_sample(ts, 5, None, None, None, None, idle=True)
-        else:         db.add_sample(ts, 5, "Slack", "general", "", "hi team")
-    db.add_reminder("Submit report", t + 1800); db.mark_reminder(1, "done")
+        if i < 400:
+            db.add_sample(ts, 5, "Code", "api.py — myproj", "", "def login(): ...")
+        elif i < 500:
+            db.add_sample(ts, 5, "Google Chrome", "lofi - YouTube", "https://youtube.com/x", "music")
+        elif i < 520:
+            db.add_sample(ts, 5, "1Password", None, None, None, private=True)
+        elif i < 600:
+            db.add_sample(ts, 5, None, None, None, None, idle=True)
+        else:
+            db.add_sample(ts, 5, "Slack", "general", "", "hi team")
+    db.add_reminder("Submit report", t + 1800)
+    db.mark_reminder(1, "done")
     db.add_reminder("Email Sam", t + 2000)
     sch = Scheduler(cfg, db, brain, lambda m: None, lambda *a: None, lambda p: None)
     sch.ai_ok = False
@@ -76,12 +83,11 @@ def test_flow():
     assert len(acts) >= 6, len(acts)
     assert all(r["ocr"] is None for r in db.samples_between(0, 1e12)), "OCR text must be wiped"
     path = report.generate(db, brain, cfg, d / "reports", day=day, use_ai=False)
-    html = path.read_text()
+    assert "Mochi" in path.read_text()
     st = report.compute_stats(db, cfg, day)
     assert 32*60 < st["focus"] <= 34*60, st["focus"]
     assert st["distraction"] == 500, st["distraction"]
     assert st["done"] == ["Submit report"] and "Email Sam" in st["missed"] + st["pending"]
-    print(report.stats_as_text(st)[:600]); print(path)
     db.wipe_everything()
     assert not db.q("SELECT * FROM samples")
 
@@ -129,7 +135,8 @@ def test_jobs():
     assert not I.looks_submitted("Apply now for this role")
     assert I.guess_company_role("Job Application for Software Engineer Intern at Shopify",
                                 "https://boards.greenhouse.io/shopify/jobs/1") == ("Shopify", "Software Engineer Intern")
-    assert I.guess_company_role("Acme - Backend Developer", "https://jobs.lever.co/acme/1", "Lever") == ("Acme", "Backend Developer")
+    lever = I.guess_company_role("Acme - Backend Developer", "https://jobs.lever.co/acme/1", "Lever")
+    assert lever == ("Acme", "Backend Developer")
     assert I.guess_company_role("Data Analyst", "https://boards.greenhouse.io/stripe/jobs/2") == ("Stripe", "Data Analyst")
     assert I.parse_manual_application("applied to Google for SWE intern") == ("Google", "SWE intern")
     assert I.parse_manual_application("I just applied at Shopify - Backend Developer") == ("Shopify", "Backend Developer")
@@ -187,6 +194,7 @@ def test_task_updates():
 
 def test_config_merges_new_defaults():
     import json
+
     from mochi import config
     d = Path(tempfile.mkdtemp())
     config.APP_DIR, config.CONFIG_PATH = d, d / "config.json"
@@ -222,4 +230,5 @@ def test_skins():
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
-            fn(); print("ok", name)
+            fn()
+            print("ok", name)

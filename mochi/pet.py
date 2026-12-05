@@ -719,7 +719,7 @@ class Pet(QWidget):
     def _draw_confetti(self, p):
         p.setPen(Qt.NoPen)
         now = time.time()
-        for x, y, vx, vy, color, born in self.confetti:
+        for x, y, vx, _vy, color, born in self.confetti:
             c = QColor(color)
             c.setAlphaF(max(0.0, min(1.0, 1 - (now - born) / 2.2)))
             p.setBrush(c)
@@ -873,6 +873,7 @@ class Pet(QWidget):
         more = self._soft(m.addMenu("✨ More"))
         more.addAction("🎬 Demo mode (for screen recordings)", self.run_demo)
         more.addAction("Watch a git repo for commits…", self.watch_repo)
+        more.addAction("🩺 Run checkup", self.run_checkup)
         more.addAction("Edit settings / focus sites…", self.edit_focus_sites)
         m.addSeparator()
         self.sound_action = QAction("Sound effects", m)
@@ -975,6 +976,20 @@ class Pet(QWidget):
         self.watcher.watch_repo(path)
         config.set_value("git_repos", self.cfg["git_repos"])
         self.speak(f"Watching {Path(path).name} 👀 Every commit gets a party 🎉", 6, "done")
+
+    def run_checkup(self):
+        """mochi doctor, run inside Mochi so macOS permissions are checked for Mochi itself."""
+        self.chat_open()
+        self.chat.add_msg("mochi", "🩺 Running a checkup…")
+
+        def work():
+            from . import doctor
+            try:
+                text = doctor.format_report(doctor.run_all(inside_app=True))
+            except Exception as e:
+                text = f"The checkup itself hit a problem: {e}"
+            self.chat.reply_ready.emit(text)
+        threading.Thread(target=work, daemon=True).start()
 
     def run_demo(self):
         from . import demo
@@ -1080,6 +1095,7 @@ class Pet(QWidget):
         """No window shadow (that was the dark box), float above apps, follow you across Spaces."""
         try:
             import ctypes
+
             import objc
             ptr = int(self.winId())
             try:

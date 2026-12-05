@@ -83,7 +83,7 @@ def parse(text: str, now: datetime | None = None) -> tuple[str, datetime] | None
 
     if day is None and hour is None:
         return None
-    if hour is None:
+    if hour is None or minute is None:
         hour, minute = (20, 0) if "tonight" in text.lower() else (9, 0)
     if day is None:
         day = now.date()

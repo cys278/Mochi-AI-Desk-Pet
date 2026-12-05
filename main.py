@@ -34,7 +34,6 @@ from mochi.db import DB
 from mochi.engine import Scheduler, Watcher, notify
 from mochi.pet import Bridge, Pet
 
-
 _lock_file = None
 
 

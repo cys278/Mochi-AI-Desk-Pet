@@ -1,4 +1,8 @@
-"""Local SQLite storage. One file, on your Mac, readable only by your user."""
+"""Local SQLite storage. One file, on your Mac, readable only by your user.
+
+What Mochi saw on screen (window titles, URLs, screen text, activity summaries, history search
+text) is encrypted per field before it's written (see crypto.py), and decrypted transparently
+by the row factory, so the rest of the app reads plain dicts."""
 from __future__ import annotations
 
 import os
@@ -6,6 +10,24 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
+
+try:
+    from . import crypto
+except Exception:  # cryptography missing: keep working unencrypted (doctor reports it)
+    crypto = None  # type: ignore[assignment]
+
+ENCRYPTED = {"title", "url", "ocr", "summary", "project", "doc"}
+
+
+def _enc(v):
+    return crypto.enc(v) if crypto else v
+
+
+def _row_factory(cursor, row):
+    out = {}
+    for (name, *_), value in zip(cursor.description, row):
+        out[name] = crypto.dec(value) if crypto and name in ENCRYPTED else value
+    return out
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS samples (
@@ -64,7 +86,7 @@ class DB:
 
     def _open(self):
         self.conn = sqlite3.connect(str(self.path), check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
+        self.conn.row_factory = _row_factory
         self.conn.executescript(SCHEMA)
         self.conn.commit()
         try:
@@ -86,7 +108,7 @@ class DB:
     def add_sample(self, ts, dur, app, title, url, ocr, idle=False, private=False):
         self.x(
             "INSERT INTO samples(ts,dur,app,title,url,ocr,idle,private) VALUES (?,?,?,?,?,?,?,?)",
-            (ts, dur, app, title, url, ocr, int(idle), int(private)),
+            (ts, dur, app, _enc(title), _enc(url), _enc(ocr), int(idle), int(private)),
         )
 
     def samples_between(self, start, end):
@@ -99,7 +121,7 @@ class DB:
     def add_activity(self, start, end, summary, category, project, focus):
         self.x(
             "INSERT INTO activities(start_ts,end_ts,summary,category,project,focus) VALUES (?,?,?,?,?,?)",
-            (start, end, summary, category, project, focus),
+            (start, end, _enc(summary), category, _enc(project), focus),
         )
 
     def last_activity_end(self):
@@ -182,6 +204,31 @@ class DB:
     def set_job_status(self, jid, status):
         self.x("UPDATE jobs SET status=? WHERE id=?", (status, jid))
 
+    # ---- one-time migration: encrypt history saved by older versions -------
+    def migrate_encryption(self, batch=2000):
+        if not crypto or self.get_meta("encrypted_v1") == "1":
+            return 0
+        done = 0
+        for table, cols in (("samples", ("title", "url", "ocr")), ("activities", ("summary", "project"))):
+            last_id = 0
+            while True:
+                with self.lock:
+                    rows = self.conn.execute(
+                        f"SELECT id, {', '.join(cols)} FROM {table} WHERE id>? ORDER BY id LIMIT ?",
+                        (last_id, batch)).fetchall()
+                if not rows:
+                    break
+                # the row factory already decrypted these, so re-encrypting is idempotent
+                updates = [tuple(_enc(r[c]) for c in cols) + (r["id"],) for r in rows]
+                with self.lock:
+                    self.conn.executemany(
+                        f"UPDATE {table} SET {', '.join(c + '=?' for c in cols)} WHERE id=?", updates)
+                    self.conn.commit()
+                last_id = rows[-1]["id"]
+                done += len(rows)
+        self.set_meta("encrypted_v1", "1")
+        return done
+
     # ---- reports & housekeeping -----------------------------------------
     def report_exists(self, day):
         return bool(self.q("SELECT 1 FROM reports WHERE day=?", (day,)))
@@ -193,6 +240,10 @@ class DB:
         cutoff = time.time() - keep_days * 86400
         self.x("DELETE FROM samples WHERE ts<?", (cutoff,))
         self.x("DELETE FROM activities WHERE end_ts<?", (cutoff,))
+        try:
+            self.x("DELETE FROM memory WHERE end_ts<?", (cutoff,))
+        except sqlite3.OperationalError:
+            pass  # memory table not created yet
 
     def wipe_everything(self):
         with self.lock:

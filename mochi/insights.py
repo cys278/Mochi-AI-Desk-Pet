@@ -90,8 +90,8 @@ def _parse_date(text: str, now: datetime) -> datetime | None:
              or re.search(rf"\b(\d{{1,2}}){_ORD}\s+(?:of\s+)?{_MONTH_RE}", text, re.I))
         if m:
             g = m.groups()
-            mon_word, d = (g[0], g[1]) if not g[0].isdigit() else (g[1], g[0])
-            mo, d = _MONTHS[mon_word.lower()[:3]], int(d)
+            mon_word, day_txt = (g[0], g[1]) if not g[0].isdigit() else (g[1], g[0])
+            mo, d = _MONTHS[mon_word.lower()[:3]], int(day_txt)
         else:
             m = re.search(r"\b(\d{1,2})/(\d{1,2})\b", text)          # 12/20 (month/day)
             if m:
@@ -213,7 +213,7 @@ def find_courses(text: str, prefixes: list[str]) -> list[str]:
 def course_time(db, cfg, start_ts: float, end_ts: float) -> list[tuple[str, float]]:
     """Seconds per course code seen in window titles, URLs or activity summaries."""
     prefixes = cfg.get("course_prefixes", [])
-    totals = defaultdict(float)
+    totals: defaultdict[str, float] = defaultdict(float)
     for s in db.samples_between(start_ts, end_ts):
         if s["idle"] or s["private"]:
             continue
@@ -238,15 +238,15 @@ def week_summary(db, cfg, end: datetime | None = None, days: int = 7) -> dict:
         st = report.compute_stats(db, cfg, day)
         per_day.append((day.strftime("%a"), st["focus"], st["active"], st["distraction"], st["best_streak"]))
     streak = 0
-    for idx, day in enumerate(reversed(per_day)):
-        if day[1] >= goal:
+    for idx, row in enumerate(reversed(per_day)):
+        if row[1] >= goal:
             streak += 1
         elif idx == 0:
             continue  # today isn't over yet, so it can't break the streak
         else:
             break
     start_ts = (end - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
-    projects = Counter()
+    projects: Counter[str] = Counter()
     for a in db.activities_between(start_ts, end.timestamp() + 1):
         if a["project"] and a["category"] in ("Deep work", "Learning"):
             projects[a["project"]] += a["end_ts"] - a["start_ts"]
@@ -389,7 +389,7 @@ def match_tasks(text: str, items: list[tuple]) -> list[tuple]:
     scored = []
     for item in items:
         mine = _tokens(item[2])
-        score = len(words & mine)
+        score: float = len(words & mine)
         # loose match on word stems: "submitted" ~ "submit", "presentations" ~ "presentation"
         score += 0.5 * sum(1 for w in words for m in mine if w != m and len(w) >= 4 and len(m) >= 4 and w[:4] == m[:4])
         if score:

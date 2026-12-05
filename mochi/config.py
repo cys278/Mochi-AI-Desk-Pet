@@ -4,15 +4,18 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Any
 
-APP_DIR = Path.home() / ".mochi"
+APP_DIR = Path(os.environ.get("MOCHI_HOME") or Path.home() / ".mochi")  # MOCHI_HOME: tests/CI
 DB_PATH = APP_DIR / "mochi.db"
 CONFIG_PATH = APP_DIR / "config.json"
 REPORTS_DIR = Path.home() / "Documents" / "Mochi Reports"
 
-DEFAULTS = {
-    # How often Mochi looks at the screen (seconds)
+DEFAULTS: dict[str, Any] = {
+    # How often Mochi looks at the screen while you're active (seconds). It slows down by itself
+    # while you read (15s), when you're away (30s) and on low battery (see low_battery_pct).
     "capture_interval_sec": 5,
+    "low_battery_pct": 20,
     # How often the local AI turns raw samples into a short activity summary (minutes)
     "summary_interval_min": 10,
     # No mouse/keyboard for this long = you're away (seconds)
@@ -20,12 +23,16 @@ DEFAULTS = {
     # Local AI (Ollama). Must stay on this computer: remote hosts are refused.
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "llama3.2:3b",
+    # Small local model for "Ask your history" search (ollama pull nomic-embed-text). Optional.
+    "embed_model": "nomic-embed-text",
     # When the end-of-day report is written (24h clock)
     "daily_report_time": "18:00",
     # Delete history older than this many days
     "keep_days": 30,
     # Max characters of screen text kept per screenshot
     "ocr_max_chars": 1200,
+    # What the MCP server shares with AI assistants: "summaries" (no window titles/URLs/screen text) or "full"
+    "mcp_detail": "summaries",
     # Which character: "mochi" (dumpling), "cat" or "dog" (also in the right-click menu)
     "skin": "mochi",
     # Sound effects, and Mochi talking out loud (macOS voices)
@@ -100,18 +107,19 @@ _MERGED_LISTS = ("focus_keywords", "distracting_keywords", "blocked_apps", "bloc
 def _merge_new_defaults(cfg: dict, saved: dict) -> bool:
     """Add sites that newer versions put on the default lists, without re-adding anything you removed.
     `_defaults_seen` remembers which defaults you've already been offered."""
-    seen = saved.get("_defaults_seen")
+    seen: dict[str, list] | None = saved.get("_defaults_seen")
     if seen is None:  # first run with this feature: you'd already been offered v8's defaults
         seen = {k: [v for v in DEFAULTS[k] if v not in _ADDED_AFTER_V8.get(k, ())] for k in _MERGED_LISTS}
     changed = "_defaults_seen" not in saved
     for key in _MERGED_LISTS:
-        mine = cfg.get(key, [])
+        mine: list = cfg.get(key, [])
+        defaults: list = DEFAULTS[key]
         already = set(seen.get(key, []))
-        new = [v for v in DEFAULTS[key] if v not in already and v not in mine]
+        new = [v for v in defaults if v not in already and v not in mine]
         if new:
             cfg[key] = new + mine
             changed = True
-        seen[key] = sorted(already | set(DEFAULTS[key]))
+        seen[key] = sorted(already | set(defaults))
     cfg["_defaults_seen"] = seen
     return changed
 

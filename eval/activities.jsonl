@@ -1,0 +1,60 @@
+{"id": "001", "label": "Deep work", "note": "", "samples": [{"app": "Code", "title": "engine.py — Mochi-AI-Desk-Pet", "url": "", "ocr": "def choose_interval(self, idle): base = self.cfg"}, {"app": "Terminal", "title": "zsh — pytest", "url": "", "ocr": "33 passed in 7.04s"}]}
+{"id": "002", "label": "Deep work", "note": "", "samples": [{"app": "Code", "title": "router.py — CMPT471-VLAN-lab", "url": "", "ocr": ""}, {"app": "Packet Tracer", "title": "vlan-lab.pkt", "url": "", "ocr": ""}]}
+{"id": "003", "label": "Deep work", "note": "", "samples": [{"app": "PyCharm CE", "title": "model.py – churn-ml", "url": "", "ocr": ""}, {"app": "PyCharm CE", "title": "train.py – churn-ml", "url": "", "ocr": "Epoch 3/10 loss 0.412"}]}
+{"id": "004", "label": "Deep work", "note": "", "samples": [{"app": "Microsoft Word", "title": "Final Report CMPT 410.docx", "url": "", "ocr": "3. Methodology  We evaluate the uncertainty-aware"}]}
+{"id": "005", "label": "Deep work", "note": "", "samples": [{"app": "Google Chrome", "title": "Untitled document - Google Docs", "url": "https://docs.google.com/document/d/1", "ocr": "Abstract This paper proposes"}]}
+{"id": "006", "label": "Deep work", "note": "", "samples": [{"app": "Figma", "title": "Mochi chat panel – Figma", "url": "", "ocr": ""}, {"app": "Figma", "title": "Components – Figma", "url": "", "ocr": ""}]}
+{"id": "007", "label": "Deep work", "note": "", "samples": [{"app": "Brave Browser", "title": "Final Presentation P28.pptx", "url": "https://1sfu-my.sharepoint.com/:p:/r/personal/x", "ocr": "Why is adaptation important?"}]}
+{"id": "008", "label": "Deep work", "note": "", "samples": [{"app": "Overleaf", "title": "thesis - Online LaTeX Editor Overleaf", "url": "https://www.overleaf.com/project/1", "ocr": "\\section{Related Work}"}]}
+{"id": "009", "label": "Deep work", "note": "", "samples": [{"app": "Code", "title": "App.tsx — wraplink", "url": "", "ocr": ""}, {"app": "Google Chrome", "title": "localhost:3000", "url": "http://localhost:3000", "ocr": ""}]}
+{"id": "010", "label": "Deep work", "note": "", "samples": [{"app": "Terminal", "title": "ssh cys278@csil-cpu3", "url": "", "ocr": ""}, {"app": "Terminal", "title": "vim lab4.c", "url": "", "ocr": ""}]}
+{"id": "011", "label": "Deep work", "note": "", "samples": [{"app": "Xcode", "title": "ContentView.swift", "url": "", "ocr": ""}, {"app": "Simulator", "title": "iPhone 16 Pro", "url": "", "ocr": ""}]}
+{"id": "012", "label": "Deep work", "note": "", "samples": [{"app": "Notion", "title": "Sprint plan – Notion", "url": "", "ocr": "Task  Owner  Due"}]}
+{"id": "013", "label": "Deep work", "note": "", "samples": [{"app": "Google Chrome", "title": "Pull request #42 · cys278/Mochi-AI-Desk-Pet", "url": "https://github.com/cys278/Mochi-AI-Desk-Pet/pull/42", "ocr": "Files changed 8"}]}
+{"id": "014", "label": "Deep work", "note": "", "samples": [{"app": "Microsoft Excel", "title": "budget-model.xlsx", "url": "", "ocr": ""}, {"app": "Microsoft Excel", "title": "budget-model.xlsx", "url": "", "ocr": "=SUMIFS("}]}
+{"id": "015", "label": "Deep work", "note": "AI assistant used for coding", "samples": [{"app": "Google Chrome", "title": "Claude", "url": "https://claude.ai/chat/1", "ocr": "Refactor this function to"}, {"app": "Code", "title": "chat.py — Mochi", "url": "", "ocr": ""}]}
+{"id": "016", "label": "Learning", "note": "", "samples": [{"app": "Preview", "title": "MATH309_Lecture12.pdf", "url": "", "ocr": "Theorem 4.2 Eigenvalues of a symmetric matrix"}]}
+{"id": "017", "label": "Learning", "note": "", "samples": [{"app": "Brave Browser", "title": "Qt plugin cocoa not found - Stack Overflow", "url": "https://stackoverflow.com/questions/1", "ocr": "This application failed to start"}]}
+{"id": "018", "label": "Learning", "note": "YouTube but a lecture", "samples": [{"app": "Safari", "title": "Lecture 8 — Spanning Tree Protocol - YouTube", "url": "https://youtube.com/watch?v=1", "ocr": "CMPT 471 Networking"}]}
+{"id": "019", "label": "Learning", "note": "", "samples": [{"app": "Google Chrome", "title": "Coursera | Machine Learning Specialization", "url": "https://coursera.org/learn/ml", "ocr": "Week 2 Gradient descent"}]}
+{"id": "020", "label": "Learning", "note": "", "samples": [{"app": "Brave Browser", "title": "Python 3 docs: sqlite3", "url": "https://docs.python.org/3/library/sqlite3.html", "ocr": "Connection.row_factory"}]}
+{"id": "021", "label": "Learning", "note": "", "samples": [{"app": "Google Chrome", "title": "Two Sum - LeetCode", "url": "https://leetcode.com/problems/two-sum", "ocr": "Given an array of integers"}]}
+{"id": "022", "label": "Learning", "note": "", "samples": [{"app": "Canvas", "title": "MATH 309: Assignment 6", "url": "https://canvas.sfu.ca/courses/1/assignments/2", "ocr": "Due Dec 5"}, {"app": "Preview", "title": "A6.pdf", "url": "", "ocr": ""}]}
+{"id": "023", "label": "Learning", "note": "", "samples": [{"app": "Books", "title": "Designing Data-Intensive Applications", "url": "", "ocr": "Chapter 5 Replication"}]}
+{"id": "024", "label": "Learning", "note": "", "samples": [{"app": "Google Chrome", "title": "Model Context Protocol — Specification", "url": "https://modelcontextprotocol.io/specification", "ocr": "tools/call"}]}
+{"id": "025", "label": "Learning", "note": "", "samples": [{"app": "Safari", "title": "Wikipedia — Fernet (cryptography)", "url": "https://en.wikipedia.org/wiki/Fernet", "ocr": ""}]}
+{"id": "026", "label": "Communication", "note": "", "samples": [{"app": "Slack", "title": "#cmpt-410-group | SFU", "url": "", "ocr": "can you push the slides tonight?"}, {"app": "Slack", "title": "DM Priyansh", "url": "", "ocr": ""}]}
+{"id": "027", "label": "Communication", "note": "", "samples": [{"app": "Mail", "title": "Inbox — Gmail", "url": "", "ocr": "Re: Interview availability"}]}
+{"id": "028", "label": "Communication", "note": "", "samples": [{"app": "WhatsApp", "title": "Project group", "url": "", "ocr": ""}, {"app": "WhatsApp", "title": "Mom", "url": "", "ocr": ""}]}
+{"id": "029", "label": "Communication", "note": "", "samples": [{"app": "Microsoft Outlook", "title": "Inbox - SFU Mail", "url": "", "ocr": "Your grade has been posted"}]}
+{"id": "030", "label": "Communication", "note": "", "samples": [{"app": "Discord", "title": "#general | StormHacks", "url": "", "ocr": ""}]}
+{"id": "031", "label": "Communication", "note": "", "samples": [{"app": "Messages", "title": "Priyansh", "url": "", "ocr": ""}, {"app": "Slack", "title": "#random", "url": "", "ocr": ""}]}
+{"id": "032", "label": "Communication", "note": "", "samples": [{"app": "Google Chrome", "title": "Gmail - Compose", "url": "https://mail.google.com", "ocr": "Hi Professor, I wanted to ask"}]}
+{"id": "033", "label": "Meetings", "note": "", "samples": [{"app": "zoom.us", "title": "Zoom Meeting", "url": "", "ocr": "Priyansh Sarvaiya is sharing screen"}]}
+{"id": "034", "label": "Meetings", "note": "", "samples": [{"app": "Google Chrome", "title": "Meet - CMPT 410 sync", "url": "https://meet.google.com/abc-defg-hij", "ocr": ""}]}
+{"id": "035", "label": "Meetings", "note": "", "samples": [{"app": "FaceTime", "title": "FaceTime", "url": "", "ocr": ""}]}
+{"id": "036", "label": "Meetings", "note": "", "samples": [{"app": "Microsoft Teams", "title": "Meeting with recruiter | Microsoft Teams", "url": "", "ocr": ""}]}
+{"id": "037", "label": "Meetings", "note": "meeting with code open", "samples": [{"app": "zoom.us", "title": "Zoom", "url": "", "ocr": "Office hours Prof. Chen"}, {"app": "Code", "title": "a2.py", "url": "", "ocr": ""}]}
+{"id": "038", "label": "Distraction", "note": "", "samples": [{"app": "Brave Browser", "title": "lofi hip hop radio - YouTube", "url": "https://youtube.com/watch?v=jfKfPfyJRdk", "ocr": ""}]}
+{"id": "039", "label": "Distraction", "note": "", "samples": [{"app": "Google Chrome", "title": "Instagram", "url": "https://instagram.com/reels", "ocr": ""}]}
+{"id": "040", "label": "Distraction", "note": "", "samples": [{"app": "Safari", "title": "r/funny - Reddit", "url": "https://reddit.com/r/funny", "ocr": ""}]}
+{"id": "041", "label": "Distraction", "note": "", "samples": [{"app": "Netflix", "title": "Netflix", "url": "", "ocr": ""}, {"app": "Google Chrome", "title": "Netflix", "url": "https://netflix.com/watch/1", "ocr": ""}]}
+{"id": "042", "label": "Distraction", "note": "", "samples": [{"app": "Google Chrome", "title": "TikTok - Make Your Day", "url": "https://tiktok.com/foryou", "ocr": ""}]}
+{"id": "043", "label": "Distraction", "note": "", "samples": [{"app": "Brave Browser", "title": "Home / X", "url": "https://x.com/home", "ocr": ""}]}
+{"id": "044", "label": "Distraction", "note": "", "samples": [{"app": "Steam", "title": "Counter-Strike 2", "url": "", "ocr": ""}]}
+{"id": "045", "label": "Distraction", "note": "YouTube entertainment", "samples": [{"app": "Safari", "title": "MKBHD - iPhone review - YouTube", "url": "https://youtube.com/watch?v=2", "ocr": ""}]}
+{"id": "046", "label": "Browsing", "note": "", "samples": [{"app": "Google Chrome", "title": "Amazon.ca: noise cancelling headphones", "url": "https://amazon.ca/s?k=headphones", "ocr": ""}]}
+{"id": "047", "label": "Browsing", "note": "", "samples": [{"app": "Safari", "title": "Weather - Vancouver", "url": "https://weather.gc.ca", "ocr": ""}]}
+{"id": "048", "label": "Browsing", "note": "", "samples": [{"app": "Brave Browser", "title": "CBC News", "url": "https://cbc.ca/news", "ocr": ""}]}
+{"id": "049", "label": "Browsing", "note": "", "samples": [{"app": "Google Chrome", "title": "Google Maps - Burnaby", "url": "https://maps.google.com", "ocr": ""}]}
+{"id": "050", "label": "Browsing", "note": "", "samples": [{"app": "Safari", "title": "Air Canada - Flights", "url": "https://aircanada.com", "ocr": "Vancouver to Toronto Dec 20"}]}
+{"id": "051", "label": "Admin", "note": "", "samples": [{"app": "Finder", "title": "Downloads", "url": "", "ocr": ""}, {"app": "Finder", "title": "Desktop", "url": "", "ocr": ""}]}
+{"id": "052", "label": "Admin", "note": "", "samples": [{"app": "System Settings", "title": "Wi-Fi", "url": "", "ocr": ""}, {"app": "Calendar", "title": "December 2026", "url": "", "ocr": ""}]}
+{"id": "053", "label": "Admin", "note": "", "samples": [{"app": "Google Chrome", "title": "SFU goSFU - Enrollment", "url": "https://go.sfu.ca", "ocr": "Spring 2027 enrollment"}]}
+{"id": "054", "label": "Admin", "note": "", "samples": [{"app": "Reminders", "title": "Today", "url": "", "ocr": ""}, {"app": "Notes", "title": "Shopping list", "url": "", "ocr": ""}]}
+{"id": "055", "label": "Admin", "note": "", "samples": [{"app": "Preview", "title": "invoice-nov.pdf", "url": "", "ocr": "Amount due $49.00"}]}
+{"id": "056", "label": "Deep work", "note": "job portal (user counts job hunting as focus)", "samples": [{"app": "Google Chrome", "title": "SFU myExperience - Home", "url": "https://myexperience.sfu.ca/home.html", "ocr": "Co-op postings"}]}
+{"id": "057", "label": "Learning", "note": "Reddit for learning", "samples": [{"app": "Safari", "title": "r/learnpython - How do I use asyncio", "url": "https://reddit.com/r/learnpython/comments/1", "ocr": "await asyncio.gather"}]}
+{"id": "058", "label": "Communication", "note": "work chat is communication", "samples": [{"app": "Slack", "title": "#mochi-dev", "url": "", "ocr": "PR review: chat panel"}]}
+{"id": "059", "label": "Deep work", "note": "job applications count as focused", "samples": [{"app": "Google Chrome", "title": "Software Engineer Intern - Shopify | Greenhouse", "url": "https://boards.greenhouse.io/shopify/jobs/1", "ocr": "Upload resume Cover letter"}]}
+{"id": "060", "label": "Distraction", "note": "", "samples": [{"app": "Google Chrome", "title": "chess.com - Play", "url": "https://chess.com/play", "ocr": ""}]}

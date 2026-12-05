@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import json
 import random
 import subprocess
 import threading
@@ -52,6 +53,10 @@ class Watcher(threading.Thread):
         self.break_end = None
         self._session_nag = 0.0
         self.current_app = ""
+        self.mode = "active"
+        self.mode_seconds: dict = {}
+        self._started_at = time.time()
+        self._stats_written = 0.0
         # smart helpers
         self.switches = insights.SwitchCounter(600)
         self._hop_nag = 0.0
@@ -122,20 +127,63 @@ class Watcher(threading.Thread):
         self.db.set_meta("xp_min", round(self.xp_min, 2))
 
     # ---- main loop ---------------------------------------------------------
+    # ---- adaptive capture ----------------------------------------------------
+    def choose_interval(self, idle: float) -> tuple[str, float]:
+        """How often to look, based on what you're doing. Returns (mode, seconds).
+        typing/clicking -> every 5s · reading (no input for 20s+) -> 15s · away -> 30s
+        on battery below 20% -> 'saver': at most every 15s and no screen reading (titles only)."""
+        base = self.cfg["capture_interval_sec"]
+        batt = capture.battery()
+        low = batt is not None and not batt[1] and batt[0] <= self.cfg.get("low_battery_pct", 20)
+        if idle >= self.cfg["idle_threshold_sec"]:
+            mode, secs = "away", 30.0
+        elif idle >= 20:
+            mode, secs = "reading", 15.0
+        else:
+            mode, secs = "active", float(base)
+        if low:
+            mode, secs = "saver", max(secs, 15.0)
+        return mode, secs
+
     def run(self):
-        interval = self.cfg["capture_interval_sec"]
+        last = time.time()
+        wait = float(self.cfg["capture_interval_sec"])
         while not self.stop_flag.is_set():
             t0 = time.time()
+            dur = min(max(t0 - last, 0.5), 60.0)   # real time this sample stands for
+            last = t0
             try:
                 if not self.demo:            # demo mode is performing; leave the pet alone
                     self._check_session(t0)
                     if self.paused.is_set():
                         self._set_mood("sleep")
+                        wait = 5.0
                     else:
-                        self.tick(interval)
+                        idle = self.tick(dur)
+                        self.mode, wait = self.choose_interval(idle)
+                        self.mode_seconds[self.mode] = self.mode_seconds.get(self.mode, 0.0) + dur
+                self._write_stats(t0)
             except Exception as e:  # keep the pet alive no matter what
                 print("[mochi] watcher error:", e)
-            self.stop_flag.wait(max(0.5, interval - (time.time() - t0)))
+            self.stop_flag.wait(max(0.5, wait - (time.time() - t0)))
+
+    def _write_stats(self, now):
+        """Counters for tools/benchmark.py, written once a minute to ~/.mochi/stats.json."""
+        if now - self._stats_written < 60:
+            return
+        self._stats_written = now
+        r = self.reader
+        stats = {"since": self._started_at, "updated": now, "ticks": self._ticks, "mode": self.mode,
+                 "mode_seconds": self.mode_seconds, "captures": r.captures, "unchanged_skipped": r.unchanged,
+                 "ocr_runs": r.ocr_runs, "avg_capture_ms": round(r.capture_ms / max(1, r.captures), 1),
+                 "avg_ocr_ms": round(r.ocr_ms / max(1, r.ocr_runs), 1)}
+        try:
+            from .config import APP_DIR
+            tmp = APP_DIR / "stats.json.tmp"
+            tmp.write_text(json.dumps(stats, indent=2))
+            tmp.replace(APP_DIR / "stats.json")
+        except OSError:
+            pass
 
     def tick(self, interval):
         now = time.time()
@@ -150,7 +198,7 @@ class Watcher(threading.Thread):
                 self.break_context = insights.where_was_i(self.db, self.cfg, self._was_idle_since)
             self.db.add_sample(now, interval, None, None, None, None, idle=True)
             self._set_mood("sleepy")
-            return
+            return idle
         if self._was_idle_since:
             away = now - self._was_idle_since
             self._was_idle_since = None
@@ -166,15 +214,16 @@ class Watcher(threading.Thread):
             # record that time passed, but nothing about what was on screen
             self.db.add_sample(now, interval, app if not private else "Private window", None, None, None, private=True)
             self._set_mood("neutral")
-            return
+            return idle
 
-        text = self.reader.read()
+        text = None if self.mode == "saver" else self.reader.read()   # battery saver: titles only
         if text:
             self._check_job_application(app, title, url, text)
             text = privacy.redact(text)[: self.cfg["ocr_max_chars"]]
         self.db.add_sample(now, interval, app, title, url, text)
         self._check_tab_hopping(now, app)
         self._update_mood(now, app, title, url, interval)
+        return idle
 
     # ---- smart helpers -------------------------------------------------------
     def _check_briefing(self, now):
@@ -292,15 +341,24 @@ class Scheduler(threading.Thread):
         self._last_prune = 0
         self._report_running = False
         self._sum_lock = threading.Lock()
+        from .memory import Memory
+        self.memory = Memory(db, brain, cfg)
         self._boot_ts = time.time()
 
     def run(self):
+        try:
+            self.db.migrate_encryption()      # one-time: encrypt history from older versions
+        except Exception as e:
+            print("[mochi] encryption migration error:", e)
         while not self.stop_flag.is_set():
             try:
                 self.check_ai()
                 self.check_reminders()
                 self.check_deadlines()
                 self.maybe_summarize()
+                self.memory.index_pending()
+                if self.ai_ok:
+                    self.memory.reindex_missing_vectors(50)
                 self.maybe_daily_report()
                 self.maybe_prune()
             except Exception as e:
@@ -384,8 +442,9 @@ class Scheduler(threading.Thread):
         if (now.hour, now.minute) < (hh, mm) or self.db.report_exists(today):
             return
         s, e = report.day_bounds(now)
-        active = self.db.q("SELECT COUNT(*) AS n FROM samples WHERE ts>=? AND ts<? AND idle=0", (s, e))[0]["n"]
-        if active * self.cfg["capture_interval_sec"] < 30 * 60:
+        active = self.db.q("SELECT COALESCE(SUM(dur),0) AS n FROM samples WHERE ts>=? AND ts<? AND idle=0",
+                           (s, e))[0]["n"]
+        if active < 30 * 60:
             return  # less than 30 min of data today: nothing to report
         self.make_report()
 

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import progress, report
+from . import progress
 
 CREAM, PINK, PINK_DEEP, COCOA, MUTED, WHITE = "#FFF8F3", "#FFE1EA", "#FF8FAB", "#4A3B40", "#A08A90", "#FFFFFF"
 SIZE = 1200
