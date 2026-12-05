@@ -53,7 +53,8 @@ def compute_stats(db, cfg, day: datetime) -> dict:
         else:
             app_time[s["app"] or "?"] += s["dur"]
             a = act_for(s["ts"])
-            rule = rule_category(s["app"], s["title"], s["url"], cfg["distracting_keywords"])
+            rule = rule_category(s["app"], s["title"], s["url"], cfg["distracting_keywords"],
+                                 cfg.get("focus_keywords", []))
             # rules are reliable for known apps; the AI summary decides the vague ones
             # (e.g. a browser tab could be research or shopping)
             cat = a["category"] if a and rule in ("Browsing", "Admin") and a["category"] != "Away" else rule

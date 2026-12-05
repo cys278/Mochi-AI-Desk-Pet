@@ -16,7 +16,7 @@ DEFAULTS = {
     # How often the local AI turns raw samples into a short activity summary (minutes)
     "summary_interval_min": 10,
     # No mouse/keyboard for this long = you're away (seconds)
-    "idle_threshold_sec": 120,
+    "idle_threshold_sec": 300,
     # Local AI (Ollama). Must stay on this computer: remote hosts are refused.
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "llama3.2:3b",
@@ -26,6 +26,8 @@ DEFAULTS = {
     "keep_days": 30,
     # Max characters of screen text kept per screenshot
     "ocr_max_chars": 1200,
+    # Which character: "mochi" (dumpling), "cat" or "dog" (also in the right-click menu)
+    "skin": "mochi",
     # Sound effects, and Mochi talking out loud (macOS voices)
     "sound": True,
     "voice": True,
@@ -41,6 +43,28 @@ DEFAULTS = {
         "bank", "banking", "paypal", "venmo", "wise.com", "stripe.com/dashboard",
         "password", "private browsing", "incognito", "login", "sign in", "checkout",
     ],
+    # Counted as focused work (matched against app name, window title and URL)
+    "focus_keywords": [
+        "sharepoint.com", "office.com", "onedrive", ".pptx", ".docx", ".xlsx", "canvas.",
+        ".pdf", "preview", "acrobat", "skim", "myexperience.sfu.ca",
+        "claude", "chatgpt", "gemini.google",
+        "linkedin.com/jobs", "indeed.com", "myworkdayjobs", "workday", "greenhouse.io",
+        "lever.co", "glassdoor", "joinhandshake", "handshake", "wellfound",
+        "docs.google.com", "sheets.google", "slides.google", "overleaf", "github.com",
+    ],
+    # Course codes Mochi tracks study time for (prefix of codes like "CMPT 410")
+    "course_prefixes": ["CMPT", "MACM", "MATH", "STAT", "ENSC", "IAT", "BUS", "ECON", "PHYS", "CHEM",
+                        "BISC", "PSYC", "ENGL", "PHIL", "COGS", "CS", "SE", "ECE", "COMP", "INFO", "DATA"],
+    # Daily focus goal in minutes (for streaks and the weekly card)
+    "daily_goal_min": 120,
+    # Your birthday as "MM-DD" for a party hat 🎉 (leave empty to skip)
+    "birthday": "",
+    # Mochi walks over and sits on YouTube & co. after this many minutes (0 = never)
+    "doomscroll_min": 15,
+    # Nudge when you switch apps this many times in 10 minutes (0 = never)
+    "tab_hop_limit": 30,
+    # Git repositories to celebrate commits in (add with "Watch a git repo…")
+    "git_repos": [],
     # Counted as distraction
     "distracting_keywords": [
         "youtube", "netflix", "instagram", "tiktok", "reddit", "twitter", "x.com",
@@ -54,17 +78,54 @@ def load() -> dict:
     APP_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(APP_DIR, 0o700)  # only your user account can read it
     cfg = dict(DEFAULTS)
+    saved = {}
     if CONFIG_PATH.exists():
         try:
-            cfg.update(json.loads(CONFIG_PATH.read_text()))
+            saved = json.loads(CONFIG_PATH.read_text())
+            cfg.update(saved)
         except (json.JSONDecodeError, OSError):
-            pass
-    else:
-        CONFIG_PATH.write_text(json.dumps(DEFAULTS, indent=2))
-        os.chmod(CONFIG_PATH, 0o600)
+            saved = {}
+    changed = bool(set(DEFAULTS) - set(saved))  # settings added in newer versions
+    changed |= _merge_new_defaults(cfg, saved)
+    if changed:
+        save(cfg)  # so new settings show up in the file and are easy to edit
     return cfg
+
+
+# Defaults that were added after v8, so existing installs pick them up automatically.
+_ADDED_AFTER_V8 = {"focus_keywords": (".pdf", "preview", "acrobat", "skim", "myexperience.sfu.ca")}
+_MERGED_LISTS = ("focus_keywords", "distracting_keywords", "blocked_apps", "blocked_keywords", "course_prefixes")
+
+
+def _merge_new_defaults(cfg: dict, saved: dict) -> bool:
+    """Add sites that newer versions put on the default lists, without re-adding anything you removed.
+    `_defaults_seen` remembers which defaults you've already been offered."""
+    seen = saved.get("_defaults_seen")
+    if seen is None:  # first run with this feature: you'd already been offered v8's defaults
+        seen = {k: [v for v in DEFAULTS[k] if v not in _ADDED_AFTER_V8.get(k, ())] for k in _MERGED_LISTS}
+    changed = "_defaults_seen" not in saved
+    for key in _MERGED_LISTS:
+        mine = cfg.get(key, [])
+        already = set(seen.get(key, []))
+        new = [v for v in DEFAULTS[key] if v not in already and v not in mine]
+        if new:
+            cfg[key] = new + mine
+            changed = True
+        seen[key] = sorted(already | set(DEFAULTS[key]))
+    cfg["_defaults_seen"] = seen
+    return changed
 
 
 def save(cfg: dict):
     CONFIG_PATH.write_text(json.dumps(cfg, indent=2))
     os.chmod(CONFIG_PATH, 0o600)
+
+
+def set_value(key: str, value):
+    """Change one setting on disk without overwriting anything else you edited by hand."""
+    try:
+        data = json.loads(CONFIG_PATH.read_text())
+    except (OSError, json.JSONDecodeError):
+        data = dict(DEFAULTS)
+    data[key] = value
+    save(data)

@@ -11,6 +11,8 @@ from collections import Counter
 from datetime import datetime
 from urllib.parse import urlparse
 
+from . import skins
+
 CATEGORIES = ["Deep work", "Communication", "Meetings", "Learning", "Browsing", "Admin", "Distraction", "Away"]
 
 _APP_RULES = {
@@ -27,10 +29,12 @@ _APP_RULES = {
 _BROWSERS = ["safari", "chrome", "firefox", "arc", "brave", "edge", "opera", "vivaldi"]
 
 
-def rule_category(app: str, title: str, url: str, distracting: list[str]) -> str:
+def rule_category(app: str, title: str, url: str, distracting: list[str], focus=()) -> str:
     hay = f"{app} {title} {url}".lower()
     if any(k in hay for k in distracting):
         return "Distraction"
+    if any(k.lower() in hay for k in focus):
+        return "Deep work"
     for cat in ("Meetings", "Learning", "Communication", "Deep work", "Admin"):
         if any(k in hay for k in _APP_RULES[cat]):
             return cat
@@ -76,7 +80,8 @@ class Brain:
             return {"summary": "Away from the computer", "category": "Away", "project": "", "focus": 0}
         apps = Counter((s["app"] or "?") for s in active)
         top_app = apps.most_common(1)[0][0]
-        cats = Counter(rule_category(s["app"], s["title"], s["url"], self.cfg["distracting_keywords"])
+        cats = Counter(rule_category(s["app"], s["title"], s["url"], self.cfg["distracting_keywords"],
+                                     self.cfg.get("focus_keywords", []))
                        for s in active if not s["private"])
         fallback = {
             "summary": f"Mostly in {top_app}",
@@ -140,7 +145,7 @@ If no time is given use 09:00. If no date is given use today, or tomorrow if tha
             return None
 
     def coach_feedback(self, stats_text: str) -> str | None:
-        prompt = f"""You are Mochi, a friendly little desk pet who watched your human work today.
+        prompt = f"""You are Mochi, {skins.get(self.cfg.get("skin", "mochi"))["describe"]}, who watched your human work today.
 Here are today's stats:
 
 {stats_text}
@@ -149,7 +154,8 @@ Write their end-of-day feedback in under 170 words, speaking to them as "you":
 1. What they got done (be specific, use the timeline).
 2. What pulled their focus, if anything.
 3. Two small, concrete suggestions for tomorrow.
-Warm and encouraging, a tiny bit playful, never preachy. Plain text, short paragraphs, no markdown headings."""
+Warm and encouraging, a tiny bit playful, never preachy. Plain text, short paragraphs, no markdown,
+no roleplay actions in asterisks."""
         try:
             return self.generate(prompt, timeout=180)
         except Exception:

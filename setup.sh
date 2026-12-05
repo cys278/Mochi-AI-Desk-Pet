@@ -18,11 +18,25 @@ if ! $PY -c "import sys" 2>/dev/null; then
 fi
 
 mkdir -p "$APPDIR"; chmod 700 "$APPDIR"
-echo "🍡 Installing Mochi's libraries (1-2 minutes)..."
-rm -rf "$VENV" .venv
-clean $PY -m venv "$VENV"
-clean "$VENV/bin/pip" install -q --upgrade pip
+rm -rf .venv  # old location (inside iCloud-synced folders) no longer used
+if [ "$1" = "--clean" ] || [ ! -x "$VENV/bin/python" ]; then
+  echo "🍡 Installing Mochi's libraries (1-2 minutes)..."
+  rm -rf "$VENV"
+  clean $PY -m venv "$VENV"
+  clean "$VENV/bin/pip" install -q --upgrade pip
+else
+  echo "🍡 Updating Mochi's libraries..."
+fi
 clean "$VENV/bin/pip" install -q -r requirements.txt
+
+# Copy Mochi into its own private folder. The app runs from there, so it never needs
+# permission to read your Desktop/Documents (macOS blocks that silently).
+echo "📁 Copying Mochi to $APPDIR/app ..."
+RUNDIR="$APPDIR/app"
+rm -rf "$RUNDIR"; mkdir -p "$RUNDIR"
+cp -R main.py run.sh requirements.txt mochi assets "$RUNDIR/"
+find "$RUNDIR" -name __pycache__ -prune -exec rm -rf {} +
+chmod +x "$RUNDIR/run.sh"
 
 echo "🔍 Checking the window system..."
 if ! clean "$VENV/bin/python" -c "from PySide6.QtWidgets import QApplication; QApplication([])" 2>/dev/null; then
@@ -43,18 +57,52 @@ else
   echo "⚠️  Ollama isn't installed (free: https://ollama.com/download). Mochi will use simple mode until it is."
 fi
 
-echo "📦 Creating the Mochi app..."
-chmod +x run.sh
-mkdir -p "$HOME/Applications"
 APP="$HOME/Applications/Mochi.app"
+if [ -d "$APP" ] && [ "$1" != "--rebuild-app" ] && [ "$1" != "--clean" ]; then
+  echo "📦 Mochi app already exists (kept, so your Mac permissions stay). Use ./setup.sh --rebuild-app to remake it."
+else
+echo "📦 Creating the Mochi app..."
+mkdir -p "$HOME/Applications"
 rm -rf "$APP"
-cat > "$APPDIR/launcher.applescript" <<EOF
-do shell script quoted form of "$HERE/run.sh" & " >> " & quoted form of "$APPDIR/mochi.log" & " 2>&1 &"
-EOF
-osacompile -o "$APP" "$APPDIR/launcher.applescript"
+# A tiny AppleScript launcher (this kind of app launches reliably on every Mac),
+# then renamed to "Mochi" and given Mochi's icon.
+osacompile -o "$APP" -e 'do shell script "\"$HOME/.mochi/app/run.sh\" >> \"$HOME/.mochi/mochi.log\" 2>&1 &"'
+PL="$APP/Contents/Info.plist"
+plutil -replace CFBundleName -string "Mochi" "$PL"
+plutil -replace CFBundleDisplayName -string "Mochi" "$PL"
+plutil -replace CFBundleIdentifier -string "com.mochi.deskpet" "$PL"
+plutil -replace LSUIElement -bool true "$PL"
+plutil -replace NSAppleEventsUsageDescription -string "Mochi reads the name of your active app, window and browser tab to understand what you are working on. Nothing leaves your Mac." "$PL"
+plutil -remove CFBundleIconName "$PL" >/dev/null 2>&1 || true
+rm -f "$APP/Contents/Resources/Assets.car"
+
+ICONSET="$APPDIR/Mochi.iconset"
+rm -rf "$ICONSET"; mkdir -p "$ICONSET"
+for s in 16 32 128 256 512; do
+  sips -z $s $s assets/icon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $((s*2)) $((s*2)) assets/icon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/applet.icns"
+rm -rf "$ICONSET"
+
+codesign --force --deep -s - "$APP" >/dev/null 2>&1 || true
+touch "$APP"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP" >/dev/null 2>&1 || true
+fi
+
+# Voice input (push-to-talk) needs these two descriptions in the app, or macOS refuses the mic.
+PL="$APP/Contents/Info.plist"
+if [ -f "$PL" ] && ! plutil -extract NSSpeechRecognitionUsageDescription raw "$PL" >/dev/null 2>&1; then
+  plutil -replace NSMicrophoneUsageDescription -string "Mochi listens only while you hold the mic button in chat, using on-device speech recognition." "$PL"
+  plutil -replace NSSpeechRecognitionUsageDescription -string "Mochi turns what you say into chat messages, on your Mac." "$PL"
+  codesign --force --deep -s - "$APP" >/dev/null 2>&1 || true
+  echo "🎙  Added voice support to the Mochi app."
+  echo "    One-time: macOS may ask again for Screen Recording / Accessibility for Mochi. Turn them back on."
+fi
 
 echo ""
-echo "✅ All set! Start Mochi any of these ways:"
+echo "✅ All set! (After changing Mochi's code, run ./setup.sh again to update the app.)"
+echo "Start Mochi any of these ways:"
 echo "   • Press ⌘+Space, type 'Mochi', press Enter"
 echo "   • Open ~/Applications and double-click Mochi"
 echo "   • Or in Terminal: ./run.sh"

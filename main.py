@@ -25,9 +25,10 @@ def _fix_qt_plugin_path():
 _fix_qt_plugin_path()
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from mochi import capture, config
+from mochi import capture, config, style
 from mochi.brain import Brain
 from mochi.db import DB
 from mochi.engine import Scheduler, Watcher, notify
@@ -63,6 +64,10 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName("Mochi")
     app.setQuitOnLastWindowClosed(False)
+    app.setStyleSheet(style.APP)
+    icon = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "icon.png")
+    if os.path.exists(icon):
+        app.setWindowIcon(QIcon(icon))  # Mochi's face instead of the Python rocket in dialogs
     try:  # no Dock icon: Mochi lives on your desktop and in the menu bar
         from AppKit import NSApp
         NSApp.setActivationPolicy_(1)
@@ -70,7 +75,7 @@ def main():
         pass
 
     bridge = Bridge()
-    watcher = Watcher(cfg, db, bridge.mood.emit, bridge.say.emit)
+    watcher = Watcher(cfg, db, bridge.mood.emit, bridge.say.emit, bridge.event.emit)
     scheduler = Scheduler(cfg, db, brain, bridge.mood.emit, bridge.say.emit,
                           lambda path: (bridge.report_ready.emit(path),
                                         notify("Mochi", "Your daily report is ready 📊")))

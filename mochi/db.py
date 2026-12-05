@@ -34,6 +34,21 @@ CREATE TABLE IF NOT EXISTS reminders (
     done INTEGER DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS deadlines (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    due_ts REAL NOT NULL,
+    created_ts REAL,
+    done INTEGER DEFAULT 0,
+    warned INTEGER DEFAULT 0      -- bit flags: 1 = 24h, 2 = 3h, 4 = 1h warning sent
+);
+CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY,
+    ts REAL NOT NULL,
+    company TEXT, role TEXT, site TEXT, url TEXT,
+    status TEXT DEFAULT 'Applied',
+    source TEXT DEFAULT 'auto'    -- auto = detected on screen, manual = told Mochi
+);
 CREATE TABLE IF NOT EXISTS reports (
     day TEXT PRIMARY KEY,
     path TEXT, created_ts REAL
@@ -108,6 +123,14 @@ class DB:
             (time.time() - 3600, limit),
         )
 
+    def open_reminders(self, limit=30):
+        """Not done yet, including ones that went off in the last 2 days."""
+        return self.q("SELECT * FROM reminders WHERE done=0 AND due_ts>=? ORDER BY due_ts LIMIT ?",
+                      (time.time() - 2 * 86400, limit))
+
+    def delete_reminder(self, rid):
+        self.x("DELETE FROM reminders WHERE id=?", (rid,))
+
     def reminders_between(self, start, end):
         return self.q("SELECT * FROM reminders WHERE due_ts>=? AND due_ts<? ORDER BY due_ts", (start, end))
 
@@ -126,6 +149,38 @@ class DB:
     def latest_activity(self):
         r = self.q("SELECT * FROM activities WHERE category!='Away' ORDER BY end_ts DESC LIMIT 1")
         return r[0] if r else None
+
+    # ---- deadlines ---------------------------------------------------------
+    def add_deadline(self, title, due_ts):
+        return self.x("INSERT INTO deadlines(title,due_ts,created_ts) VALUES (?,?,?)", (title, due_ts, time.time()))
+
+    def open_deadlines(self, limit=20):
+        return self.q("SELECT * FROM deadlines WHERE done=0 ORDER BY due_ts LIMIT ?", (limit,))
+
+    def finish_deadline(self, did):
+        self.x("UPDATE deadlines SET done=1 WHERE id=?", (did,))
+
+    def delete_deadline(self, did):
+        self.x("DELETE FROM deadlines WHERE id=?", (did,))
+
+    def set_deadline_warned(self, did, flags):
+        self.x("UPDATE deadlines SET warned=? WHERE id=?", (flags, did))
+
+    # ---- job applications --------------------------------------------------
+    def add_job(self, company, role, site="", url="", source="auto", ts=None):
+        return self.x("INSERT INTO jobs(ts,company,role,site,url,source) VALUES (?,?,?,?,?,?)",
+                      (ts or time.time(), company, role, site, url, source))
+
+    def recent_job(self, company, role, within_sec=86400):
+        r = self.q("SELECT id FROM jobs WHERE lower(company)=lower(?) AND lower(role)=lower(?) AND ts>=?",
+                   (company, role, time.time() - within_sec))
+        return bool(r)
+
+    def jobs(self, since_ts=0):
+        return self.q("SELECT * FROM jobs WHERE ts>=? ORDER BY ts DESC", (since_ts,))
+
+    def set_job_status(self, jid, status):
+        self.x("UPDATE jobs SET status=? WHERE id=?", (status, jid))
 
     # ---- reports & housekeeping -----------------------------------------
     def report_exists(self, day):

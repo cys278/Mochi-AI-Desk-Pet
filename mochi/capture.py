@@ -133,3 +133,45 @@ def _load_vision():
     except Exception:
         print("[mochi] Apple Vision OCR not available; using window titles only.")
         return None
+
+
+def front_window_bounds() -> tuple[int, int, int, int] | None:
+    """(x, y, width, height) of the frontmost window, in screen points."""
+    out = _osa('tell application "System Events" to tell (first application process whose frontmost is true) '
+               'to get {position, size} of front window')
+    try:
+        x, y, w, h = (int(float(v)) for v in out.split(","))
+        return x, y, w, h
+    except ValueError:
+        return None
+
+
+def music_playing() -> str:
+    """'Spotify' / 'Music' if one of them is playing right now, else ''.
+    Checks the process first, so it never launches (or asks to locate) an app you don't have open."""
+    for app in ("Spotify", "Music"):
+        try:
+            running = subprocess.run(["pgrep", "-xq", app], timeout=2).returncode == 0
+        except (subprocess.SubprocessError, OSError):
+            running = False
+        if running and _osa(f'tell application "{app}" to return (player state as string)') == "playing":
+            return app
+    return ""
+
+
+def last_git_commit(repo: str) -> tuple[float, str] | None:
+    """(mtime, message) of the newest commit entry in a repo's HEAD log."""
+    log = Path(repo).expanduser() / ".git" / "logs" / "HEAD"
+    try:
+        mtime = log.stat().st_mtime
+        with open(log, "rb") as f:
+            f.seek(max(0, log.stat().st_size - 4096))
+            lines = f.read().decode("utf-8", "replace").strip().splitlines()
+    except OSError:
+        return None
+    for line in reversed(lines):
+        meta, _, msg = line.partition("\t")
+        if msg.startswith("commit"):
+            return mtime, msg.split(":", 1)[-1].strip()
+        return mtime, ""
+    return None
